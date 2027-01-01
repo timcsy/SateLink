@@ -1,5 +1,7 @@
 # SateLink 0.18
 
+[版本與提交對照](knowledge/revisions.md)
+
 獨立的 SL v1 遙測工具。Arduino 負責編碼，Rust 解碼器可編譯成命令列或 WebAssembly。應用程式自行管理任務設定、教材、底圖、資料集與整合測試。核心不讀取其他儲存庫。
 
 ## 建置與驗證
