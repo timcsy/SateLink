@@ -1,5 +1,5 @@
-# SateLink 0.12
+# SateLink 0.13
 
-Add systematic fountain recovery over GF(256).
+Interleave sliding windows across interruptions.
 
 Reconstructed development snapshot with generic identifiers and examples. The original revision is recorded in the commit trailer.
