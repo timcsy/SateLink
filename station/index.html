@@ -165,13 +165,13 @@
   </style>
   <header>
     <strong>◒ &nbsp;SateLink <small> / 地面站</small></strong
-    ><small>● 本機解碼　WebAssembly　0.17</small>
+    ><small>● 本機解碼　WebAssembly　0.18</small>
   </header>
   <h1 id="name">正在啟動</h1>
   <nav>
     <select id="format" aria-label="接收格式">
       <option>SL 二進位</option>
-      <option>課堂文字</option>
+      <option>溫度文字</option>
     </select>
     <label>開啟紀錄<input type="file" hidden id="file" /></label
     ><button id="early">模擬 · 1 Hz</button
@@ -273,7 +273,7 @@
             ? [0, groups.values().next().value?.length || 0, 35, 0, +a[1], a[2]]
             : a.map((x, i) => (i < 5 ? +x : x));
         const key = text()
-          ? "課堂溫度 °C ×100"
+          ? "溫度 °C ×100"
           : id + " / " + s + " · " + (labels[k] || "自訂 " + k);
         if (!groups.has(key)) groups.set(key, []);
         const valid =
@@ -306,7 +306,7 @@
       for (const [id, ms, type] of events) {
         const h = document.createElement("h2");
         h.textContent =
-          "事件 " + type + "" +
+          "事件 " + type +
           " · 任務 " +
           id +
           "　" +

@@ -1,6 +1,6 @@
 #include <FastPrint.h>
 
-// 0 = original text, 1 = SateLink v1. Rebuild after changing this line.
+// 0 = original text, 1 = SL v1. Rebuild after changing this line.
 #ifndef BINARY_MODE
 #define BINARY_MODE 0
 #endif
@@ -23,7 +23,7 @@ void loop() {
   // Simulated measurement. Try sending NA, changing TEMP, or skipping a sequence.
   const bool valid = seq % 4 != 0;
   const float c = 26.31f;
-  downlink.print("PROBE,");
+  downlink.print("SENSOR,");
   downlink.print(seq++);
   downlink.print(",TEMP,");
   if (valid) downlink.println(c, 2);

@@ -1,4 +1,5 @@
 #pragma once
+#include "SateLinkConfig.h"
 #include <stdint.h>
 #ifdef __AVR__
 #include <util/crc16.h>
@@ -96,8 +97,9 @@ inline bool parseValue(const char *p, int16_t &value, bool &valid) {
 }
 inline bool parseLine(const char *line, bool withSeq, uint32_t &seq,
                       int16_t &raw, bool &valid) {
-  if (!line || strncmp(line, withSeq ? "PROBE," : "$Temp,", 6)) return false;
-  const char *p=line+6;
+  const size_t size=withSeq ? sizeof(SATELINK_PREFIX)-1 : 6;
+  if (!line || strncmp(line,withSeq ? SATELINK_PREFIX : "$Temp,",size)) return false;
+  const char *p=line+size;
   if (withSeq) {
     if (!number(p,seq) || strncmp(p,",TEMP,",6)) return false;
     p+=6;
@@ -142,7 +144,7 @@ bool sendTemperature(Port &port, uint32_t seq, int16_t centiC, bool valid,
     Frame f;
     return temperature(centiC,valid,sensor,flight,seq,ms,f) && f.sendTo(port);
   }
-  if (port.print("PROBE,") != 6 || !port.print(seq) || port.print(",TEMP,") != 6)
+  if (port.print(SATELINK_PREFIX) != sizeof(SATELINK_PREFIX)-1 || !port.print(seq) || port.print(",TEMP,") != 6)
     return false;
   if (!valid) return port.println("NA") == 4;
   const uint16_t mag = centiC < 0 ? uint16_t(-int32_t(centiC)) : uint16_t(centiC);
@@ -213,4 +215,8 @@ class Link : public Print {
   Status status_ = Pending;
 };
 } // namespace SateLinkText
+#endif
+
+#ifdef SATELINK_TEXT_EXTENSIONS
+#include SATELINK_TEXT_EXTENSIONS
 #endif

@@ -31,7 +31,7 @@ void capture(SensorStream<T,N> &stream,uint8_t id,uint32_t t,T sample){
 void loop(){
   uint32_t t=millis();
   int32_t cm=1500L+(t<60000UL ? t/2 : t<120000UL ? (120000UL-t)/2 : 0);
-  if(t>=10000&&!state.duration)state.trigger(FirstEvent,t);
+  if (t >= 10000 && !state.duration) state.trigger(FirstEvent,t);
   linkOut.tick(t,state);
   capture(gps,32,t,GPS{1800000000UL+t/1000,230000000,1200000000,cm,1,12,86});
   capture(alt,33,t,Altitude{cm});

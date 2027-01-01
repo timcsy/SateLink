@@ -9,6 +9,7 @@ cp station/target/wasm32-unknown-unknown/release/satelink.wasm dist/
 c++ -std=c++11 -Iarduino/SateLink/src tests/encoder.cpp -o dist/encoder
 dist/encoder 1 >dist/sparse.bin
 dist/encoder 10 >dist/full.bin
+node tests/check.mjs
 node tools/pack.mjs
 (cd arduino && rm -f ../dist/SateLink-Arduino.zip && zip -qr ../dist/SateLink-Arduino.zip SateLink -x '*/.DS_Store')
 cp dist/SateLink-Arduino.zip dist/SateLink.zip

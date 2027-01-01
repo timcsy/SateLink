@@ -233,9 +233,9 @@ class Channel {
   }
   // Checked classroom formats only. Each call is one complete line.
   bool printf(const char *fmt,uint32_t seq,double c) {
-    if (open_ || !fmt || schema_!=SequencedTemperature || strcmp(fmt,"PROBE,%lu,TEMP,%.2f"))
+    if (open_ || !fmt || schema_!=SequencedTemperature || strcmp(fmt,SATELINK_PREFIX "%lu,TEMP,%.2f"))
       return result(BadLine);
-    print("PROBE,"); print(seq); print(",TEMP,"); return println(c,2);
+    print(SATELINK_PREFIX); print(seq); print(",TEMP,"); return println(c,2);
   }
   bool printf(const char *fmt,double c) {
     if (open_ || !fmt || schema_!=PlainTemperature || strcmp(fmt,"$Temp,%.2f"))

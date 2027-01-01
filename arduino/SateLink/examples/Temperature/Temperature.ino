@@ -7,7 +7,7 @@ void setup() {
 void loop() {
   static uint32_t seq = 1;
   char line[64];
-  int n = snprintf(line, sizeof line, "PROBE,%lu,TEMP,26.31", (unsigned long)seq++);
+  int n = snprintf(line, sizeof line, "SENSOR,%lu,TEMP,26.31", (unsigned long)seq++);
   SateLinkText::Frame frame;
   if (n > 0 && n < (int)sizeof line) {
     Serial.println(line);

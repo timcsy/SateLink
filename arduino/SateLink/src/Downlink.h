@@ -28,6 +28,9 @@ template<class File> class RawLog {
   }
 };
 
+#ifdef SATELINK_POLICY_HEADER
+#include SATELINK_POLICY_HEADER
+#else
 // Neutral defaults. Only the caller knows when a significant event occurs.
 enum Phase { Ground };
 enum Event : uint8_t { Quiet, FirstEvent, SecondEvent, ThirdEvent };
@@ -58,7 +61,9 @@ inline Traffic traffic(const uint8_t *p,size_t n) {
 }
 
 inline uint8_t priority(Traffic,Phase,Event) { return 1; }
+#endif
 
+// One link per flight. Call tick before enqueue, then send until it returns false.
 template<uint8_t Slots,uint16_t MaxBytes> class Downlink {
   static_assert(Slots>0 && MaxBytes>=24 && MaxBytes<=1045,"invalid queue");
   struct Slot {

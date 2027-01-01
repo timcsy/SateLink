@@ -79,7 +79,7 @@ void capture(SensorStream<T,N> &stream,uint8_t id,uint32_t t,T sample){
 void loop(){
   uint32_t t=millis();
   int32_t cm=1500L+(t<60000UL ? t/2 : t<120000UL ? (120000UL-t)/2 : 0);
-  if(t>=10000&&!state.duration)state.trigger(FirstEvent,t);
+  if (t >= 10000 && !state.duration) state.trigger(FirstEvent,t);
   if(duplex) while(Serial1.available()) linkOut.feedback(Serial1.read(),t);
   linkOut.tick(t,state);
   if(!linkOut.good()) digitalWrite(LED_BUILTIN,HIGH);

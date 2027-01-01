@@ -1,0 +1,27 @@
+name: SateLink
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: arduino/setup-arduino-cli@v2
+      - run: rustup target add wasm32-unknown-unknown
+      - run: tools/build.sh
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: node tests/browser.mjs
+      - run: arduino-cli core update-index && arduino-cli core install arduino:avr
+      - run: tools/boards.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SateLink
+          path: |
+            dist/*.zip
+            dist/SateLink.html
+            dist/satelink
+            dist/*.wasm
+            dist/client.mjs
+            dist/store.mjs

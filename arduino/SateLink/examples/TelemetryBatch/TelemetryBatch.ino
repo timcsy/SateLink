@@ -21,6 +21,6 @@ void loop() {
   uint32_t now = millis();
   if (!readSensor.due(now)) return;
   float c = 26.0f + (now / 50 % 50) / 100.0f;
-  if (!Telemetry.printf("PROBE,%lu,TEMP,%.2f", sequence++, c))
+  if (!Telemetry.printf("SENSOR,%lu,TEMP,%.2f", sequence++, c))
     digitalWrite(LED_BUILTIN, HIGH);
 }

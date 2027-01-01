@@ -15,7 +15,7 @@ void setup() {
 
 void loop() {
   float temperature = 26.31f;
-  Telemetry.print("PROBE,");
+  Telemetry.print("SENSOR,");
   Telemetry.print(seq++);
   Telemetry.print(",TEMP,");
   Telemetry.println(temperature, 2);

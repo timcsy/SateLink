@@ -64,7 +64,7 @@ class FastPrint {
   Status status() const { return step_==Start ? last_ : Pending; }
   uint32_t errors() const { return errors_; }
   inline __attribute__((always_inline)) bool print(const char *s) {
-    if (s && step_==Start && schema_==SequencedTemperature && !strcmp(s,"PROBE,")) step_=Sequence;
+    if (s && step_==Start && schema_==SequencedTemperature && !strcmp(s,SATELINK_PREFIX)) step_=Sequence;
     else if (s && step_==Start && schema_==PlainTemperature && !strcmp(s,"$Temp,")) step_=Value;
     else if (s && step_==Tag && !strcmp(s,",TEMP,")) step_=Value;
     else { step_=Failed; return false; }

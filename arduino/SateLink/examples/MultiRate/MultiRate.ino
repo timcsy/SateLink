@@ -27,7 +27,7 @@ void loop() {
   if (!inside.poll(Serial,now)) ok=false;
   if (!outside.poll(Serial,now)) ok=false;
 #else
-  // The text format has no sensor ID. Separate classroom tags avoid mixing channels.
+  // Unit J has no sensor ID. Separate classroom tags avoid mixing channels.
   if (sendInside) { Serial.print("$Tin,"); Serial.println(sample/100.0,2); }
   if (sendOutside) Serial.println("$Tout,18.00");
 #endif

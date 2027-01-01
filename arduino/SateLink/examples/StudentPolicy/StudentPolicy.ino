@@ -59,7 +59,7 @@ void loop() {
   ++tick;
   int16_t raw = tick%40==0 ? 3100 : 2600+tick%40;
   if (!keepSample(tick,raw)) return;
-  downlink.print("PROBE,");
+  downlink.print("SENSOR,");
   downlink.print(sequence++);
   downlink.print(",TEMP,");
   downlink.println(raw/100.0f,2);

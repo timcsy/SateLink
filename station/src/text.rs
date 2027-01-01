@@ -3,7 +3,11 @@ fn line(s: &str) -> Option<String> {
     let (seq, val) = if let Some(t) = s.strip_prefix("$Temp,") {
         (String::new(), t)
     } else {
-        let (a, b) = s.strip_prefix("PROBE,")?.split_once(",TEMP,")?;
+        let (prefix, rest) = s.split_once(',')?;
+        if prefix.is_empty() || !prefix.bytes().all(|x| x.is_ascii_alphanumeric() || x == b'_') {
+            return None;
+        }
+        let (a, b) = rest.split_once(",TEMP,")?;
         (a.parse::<u32>().ok()?.to_string(), b)
     };
     if val == "NA" {
@@ -41,7 +45,7 @@ pub fn decode(data: &[u8]) -> String {
 }
 #[test]
 fn legacy() {
-    assert_eq!(line("PROBE,42,TEMP,-0.05").unwrap(), "42,1,-5");
+    assert_eq!(line("SENSOR,42,TEMP,-0.05").unwrap(), "42,1,-5");
     assert_eq!(line("$Temp,NA").unwrap(), ",4,");
     assert!(line("$Temp,12.345").is_none());
 }

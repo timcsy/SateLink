@@ -19,7 +19,7 @@ void loop() {
   if (!Telemetry.poll()) digitalWrite(LED_BUILTIN,HIGH);
   if (!clock10Hz.due(millis())) return;
   float c=26.0f+0.05f*((seq-1)%16);
-  Telemetry.print("PROBE,");
+  Telemetry.print("SENSOR,");
   Telemetry.print(seq++);
   Telemetry.print(",TEMP,");
   if (!Telemetry.println(c,2)) digitalWrite(LED_BUILTIN,HIGH);

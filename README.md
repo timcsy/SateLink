@@ -1,5 +1,28 @@
-# SateLink 0.17
+# SateLink 0.18
 
-Support feedback, reconstruction and browser persistence.
+獨立的 SL v1 遙測工具。Arduino 負責編碼，Rust 解碼器可編譯成命令列或 WebAssembly。應用程式自行管理任務設定、教材、底圖、資料集與整合測試。核心不讀取其他儲存庫。
 
-Reconstructed development snapshot with generic identifiers and examples. The original revision is recorded in the commit trailer.
+## 建置與驗證
+
+準備 Rust、C++11、Node.js 22 以上與 zip。在本目錄執行
+
+~~~sh
+rustup target add wasm32-unknown-unknown
+tools/build.sh
+dist/satelink dist/full.bin > samples.csv
+printf 'SENSOR,1,TEMP,-0.05\n' | dist/satelink --text -
+# 另外安裝 Playwright 和 Chromium
+node tests/browser.mjs
+# 另外安裝 Arduino CLI 和 arduino:avr
+tools/boards.sh
+~~~
+
+直接開啟 dist/SateLink.html，比較同一段振動以 1 Hz 與 10 Hz 取樣時的有效筆數。兩種資料由 C++ 編碼器現場產生。原始二進位可匯出並重新解碼。Web Serial 需要支援的瀏覽器和使用者授權。
+
+## 從外部使用
+
+- Arduino IDE 安裝 dist/SateLink.zip。參見 [Arduino 介面](arduino/SateLink/README.md)。
+- Rust 將 [station](station/Cargo.toml) 加入應用的 Cargo dependencies，呼叫 satelink::decode。
+- 網頁可載入 dist/satelink.wasm 與 [client.mjs](station/client.mjs)，持久化由 [store.mjs](station/store.mjs) 提供。事件代碼、感測器來源與校正值由應用解釋。
+
+[設計與驗證紀錄](history/README.md)
