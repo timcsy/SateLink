@@ -1,5 +1,7 @@
 # Auto Schema 批次傳輸實驗
 
+> 以下保留當時的實驗與格式。現行預設請見[啟動同步、Message ID 與單向降級](schema-sync.md)。
+
 [Arduino 程式](../arduino/SateLink/examples/AutoMessage/AutoMessage.ino) · [編碼](../arduino/SateLink/src/SchemaBatch.h) · [解碼](../station/src/schema.rs) · [可重跑實驗](../tests/schema-batch.mjs)
 
 ## 學生維持一個旗標

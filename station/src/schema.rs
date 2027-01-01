@@ -3,7 +3,12 @@ use std::collections::BTreeMap;
 #[derive(Default)]
 pub struct Catalog {
     descriptors: BTreeMap<u64, Vec<u8>>,
-    aliases: BTreeMap<u32, Option<u64>>,
+    aliases: BTreeMap<(u8, [u8; 3]), Option<u64>>,
+}
+// A one-byte ID is only meaningful together with its format guard.
+// Use the same binding for live announcements, saved maps and legacy 243.
+fn binding(bytes: &[u8]) -> (u8, [u8; 3]) {
+    (bytes[0], [bytes[1], bytes[2], bytes[3]])
 }
 fn split(p: &[u8]) -> Option<(u64, &[u8])> {
     Some((u64::from_le_bytes(p.get(..8)?.try_into().ok()?), &p[8..]))
@@ -26,7 +31,7 @@ impl Catalog {
             return Err("訊息格式識別碼衝突");
         }
         self.aliases
-            .entry(id as u32)
+            .entry(binding(p))
             .and_modify(|key| {
                 if *key != Some(id) {
                     *key = None;
@@ -38,10 +43,33 @@ impl Catalog {
     }
     // A short reference must have exactly one candidate in this capture.
     pub fn compact(&self, mut f: crate::Frame) -> Result<Vec<crate::Frame>, ()> {
+        if f.k == 246 {
+            if f.p.len() < 7 {
+                return Err(());
+            }
+            let tag = f.p[4];
+            f.p[4] = tag >> 4;
+            f.p.insert(5, tag & 15);
+        }
+        if f.k == 247 {
+            if f.p.len() < 5 || f.p.len() > 68 {
+                return Err(());
+            }
+            let short = binding(&f.p);
+            match self.aliases.get(&short) {
+                Some(Some(key)) => {
+                    f.p.splice(0..4, key.to_le_bytes());
+                    f.k = 241;
+                }
+                Some(None) => return Err(()),
+                None => f.k = 243,
+            }
+            return Ok(vec![f]);
+        }
         if f.p.len() < 8 || !(2..=4).contains(&f.p[5]) {
             return Err(());
         }
-        let short = crate::u32at(&f.p, 0);
+        let short = binding(&f.p);
         let key = match self.aliases.get(&short) {
             Some(None) => return Err(()),
             Some(&id) => id,
@@ -291,10 +319,13 @@ fn short_reference_requires_unique_format() {
     };
     let mut c = Catalog::default();
     assert_eq!(c.compact(f.clone()).unwrap()[0].k, 243);
-    c.aliases.insert(42, Some(42));
+    c.aliases.insert((42, [0; 3]), Some(42));
     let rows = c.compact(f.clone()).unwrap();
     assert_eq!(rows[1].ms, 100);
     assert_eq!(rows[1].k, 241);
-    c.aliases.insert(42, None);
+    let mut changed = f.clone();
+    changed.p[1] = 7;
+    assert_eq!(c.compact(changed).unwrap()[0].k, 243);
+    c.aliases.insert((42, [0; 3]), None);
     assert!(c.compact(f).is_err());
 }

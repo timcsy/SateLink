@@ -150,6 +150,7 @@ class Channel {
     return result(decimalWriter_(*out_,value,digits) && !failed_ ? Sent:ShortWrite);
   }
   AutoSchema *formats_=nullptr;
+  SchemaSync::Reader schemaInput_=nullptr;
   bool custom_=false;
   template<class T> bool customField(T v) {
     if (debug_ && !debug_->print(v)) ++debugErrors_;
@@ -179,7 +180,7 @@ class Channel {
     custom_=true;
     if (binary_) {
       static AutoSchema storage;
-      if (!formats_) { formats_=&storage; formats_->reset(next_); }
+      if (!formats_) { formats_=&storage; formats_->reset(next_,schemaInput_); }
       formats_->start();
     }
     return customField(s);
@@ -197,6 +198,9 @@ class Channel {
              uint32_t flight=1,uint32_t first=1) {
     if (sensor<18 || sensor>20 || open_ || !flush()) return false;
     formats_=nullptr;
+#if SATELINK_SCHEMA_SYNC
+    schemaInput_=binary ? SchemaSync::reader(port,0) : nullptr;
+#endif
     send_=single<Port>; drain_=nullptr;
     out_=&port; debug_=nullptr; queue_=nullptr;
     decimalWriter_=binary ? nullptr : writeDecimal;
@@ -238,11 +242,12 @@ class Channel {
     return true;
   }
   bool drainCustom(bool force) {
-    if (!formats_ || !formats_->pending()) return true;
+    if (!formats_ || (!formats_->pending() && formats_->syncState()!=SchemaSync::Waiting)) return true;
     if (!formats_->drain(*out_,flight_,force)) return result(ShortWrite);
     if (!formats_->pending()) last_=Sent;
     return true;
   }
+  SchemaSync::State schemaState() const {return formats_ ? formats_->syncState():SchemaSync::Idle;}
   bool poll() { return drainCustom(false) && (!drain_ || drain_(*this,false)); }
   bool flush() { return !open_ && drainCustom(true) && (!drain_ || drain_(*this,true)); }
   Status status() const { return open_?Pending:last_; }

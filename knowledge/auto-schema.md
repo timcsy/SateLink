@@ -1,5 +1,7 @@
 # 自訂 Message 與單向格式廣播
 
+> 以下保留當時的實驗與格式。現行預設請見[啟動同步、Message ID 與單向降級](schema-sync.md)。
+
 [Arduino 範例](../arduino/SateLink/examples/AutoMessage/AutoMessage.ino) · [端對端測試](../tests/schema.mjs) · [實板計時](../tests/SchemaCycles/SchemaCycles.ino)
 
 學生先替訊息命名、決定順序、單位與小數位數，在序列埠監控視窗比對。換成二進位時只改 BINARY_MODE。地面站在 Message 區還原文字，不會猜測數值代表的物理量，也不會替接收程式建立相對應的繪圖設定。

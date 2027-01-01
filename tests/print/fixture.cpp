@@ -89,6 +89,7 @@ void emit(int profile,int i) {
   }
   tick+=100;
 }
+#ifndef SL_STEP
 int main(int argc,char**argv){
   setup();
   int profile=atoi(argv[1]);
@@ -132,3 +133,4 @@ int main(int argc,char**argv){
   assert(Telemetry.status()==SateLinkText::Sent);
 #endif
 }
+#endif

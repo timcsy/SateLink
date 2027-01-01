@@ -21,7 +21,11 @@ try {
             writable: window.rejectWrite
               ? {
                   getWriter: () => ({
-                    write: async () => {
+                    write: async (data) => {
+                      if (window.allowAck) {
+                        window.ack = [...data];
+                        return;
+                      }
                       throw Error("offline");
                     },
                     releaseLock: () => {},
@@ -187,6 +191,29 @@ try {
     await s.click("#serial");
     await s.waitForFunction(() => window.opened === 0);
   }
+  const sync = fs.readFileSync("dist/sync.bin");
+  await s.evaluate(() => {
+    window.allowAck = true;
+    window.rejectWrite = true;
+  });
+  await s.check("#reportLink");
+  await s.click("#serial");
+  await s.waitForFunction(() => window.opened === 9600);
+  const sendSync = (b) =>
+    s.evaluate((a) => uart.enqueue(new Uint8Array(a)), [...b]);
+  const n = 21 + sync.readUInt16LE(17);
+  await sendSync(sync.subarray(0, 8));
+  await sendSync(sync.subarray(8, n));
+  await s.waitForFunction(() => window.ack?.[3] === 245);
+  const ack = await s.evaluate(() => window.ack);
+  assert.equal(ack[19], sync[19]);
+  await sendSync(sync.subarray(n));
+  await s.waitForFunction(() =>
+    document.querySelector("#msgCount").textContent.includes("自訂 160"),
+  );
+  assert.match(await s.innerText("#msgIds"), /Drift.*Message ID/);
+  await s.click("#serial");
+  await s.waitForFunction(() => window.opened === 0);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

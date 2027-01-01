@@ -237,7 +237,7 @@
     <label
       for="reportLink"
       style="background: none; border: 0; color: inherit; padding: 0"
-      >下次二進位連線啟用速率及缺包回報（E7、E9）</label
+      >下次二進位連線啟用格式確認（ACK）、速率及缺包回報</label
     >
   </p>
   <div id="status" role="status"></div>
@@ -275,6 +275,7 @@
           value="18"
       /></span>
       <small id="msgCount"></small>
+      <small id="msgIds"></small>
     </div>
     <pre id="messagePreview"></pre>
     <small
@@ -356,6 +357,7 @@
       $("msgDownload").disabled = true;
       $("saveFormats").disabled = true;
       $("msgCount").textContent = "";
+      $("msgIds").textContent = "";
       transcript = "";
       const preview = $("messagePreview");
       if (lastFormatText || !raw.length) {
@@ -391,6 +393,12 @@
           calibration,
         });
         learned = report.schemas;
+        $("msgIds").textContent = learned.slice(0, 12).map(format => {
+          const prefix = format.slice(9).findIndex(c => c >= 128);
+          const label = String.fromCharCode(...format.slice(9, 9 + prefix)).split(",")[0];
+          const guard = format.slice(1,4).map(c=>c.toString(16).padStart(2,"0")).join("");
+          return label + " · Message ID " + format[0] + " (" + guard + ")";
+        }).join(" ／ ");
         $("saveFormats").disabled = !learned.length;
         transcript = report.raw;
         const [temperature, adc, gps] = report.counts;
@@ -931,13 +939,15 @@
               if (report.length && writer) {
                 lastSend = writer.write(report);
                 await lastSend;
+                if (report[3]===245)
+                  $("linkState").textContent = "已送出格式確認 · Message ID " + report[19];
               }
             } catch {
               receiveOnly();
             } finally {
               lastSend = null;
             }
-          }, 500);
+          }, 40);
         }
         for (const id of ["early", "late", "msgDemo", "customDemo", "file", "format"])
           $(id).disabled = true;

@@ -79,6 +79,7 @@ struct Page {
 }
 #[derive(Default)]
 pub struct Feedback {
+    acknowledgments: Vec<u8>,
     flight: Option<u32>,
     start: Option<u64>,
     total: u64,
@@ -155,7 +156,15 @@ impl Feedback {
             self.total = 0
         }
         self.total += f.raw.len() as u64;
-        if matches!(f.k, 240..=243) {
+        if f.k == 244 && f.q == 1 && crate::schema::Catalog::default().learn(&f.p).is_ok() {
+            let ack = wire(245, 1, f.id, f.seq, f.ms, &f.p[..8]);
+            if self.acknowledgments.len() < 29 * 16
+                && !self.acknowledgments.chunks_exact(29).any(|a| a == ack)
+            {
+                self.acknowledgments.extend(ack);
+            }
+        }
+        if matches!(f.k, 240..=247) {
             return;
         }
         let k = (f.id, f.seq);
@@ -201,7 +210,7 @@ impl Feedback {
         ]
     }
     pub fn report(&mut self, now: u64) -> Vec<u8> {
-        let mut out = vec![];
+        let mut out = std::mem::take(&mut self.acknowledgments);
         let dt = now.saturating_sub(*self.start.get_or_insert(now));
         if let Some(id) = self.flight {
             if dt >= 2000 {

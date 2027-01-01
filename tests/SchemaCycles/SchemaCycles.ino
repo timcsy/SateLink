@@ -3,14 +3,30 @@
 struct Sink : Print {
   uint32_t bytes=0;
   volatile uint32_t check=0;
+  bool reply=false;
+  uint8_t ack[29]={};
+  unsigned cursor=29;
+  int available(){return 29-cursor;}
+  int read(){return cursor<29 ? ack[cursor++] : -1;}
   using Print::write;
+  size_t write(const uint8_t *data,size_t n) override {
+    if (reply && n>=29 && data[3]==244) {
+      memcpy(ack,data,27);
+      ack[3]=245;
+      ack[17]=8;
+      SateLinkText::detail::seal(ack,27);
+      cursor=0;
+    }
+    return Print::write(data,n);
+  }
   size_t write(uint8_t b) override {
     ++bytes;
     check=check*33+b;
     return 1;
   }
 } sink;
-void measure(bool binary) {
+void measure(bool binary,bool reply=false) {
+  sink.reply=reply; sink.cursor=29;
   Telemetry.begin(sink,binary);
   sink.bytes=0;
   const uint32_t start=ARM_DWT_CYCCNT;
@@ -24,8 +40,8 @@ void measure(bool binary) {
   }
   Telemetry.flush();
   uint32_t cycles=ARM_DWT_CYCCNT-start;
-  Serial.printf("binary=%d cycles/line=%.2f bytes/line=%.2f errors=%lu\r\n",
-    binary,cycles/10000.,sink.bytes/10000.,(unsigned long)Telemetry.errors());
+  Serial.printf("binary=%d ack=%d cycles/line=%.2f bytes/line=%.2f errors=%lu\r\n",
+    binary,reply,cycles/10000.,sink.bytes/10000.,(unsigned long)Telemetry.errors());
 }
 void setup() {
   Serial.begin(115200);
@@ -36,5 +52,6 @@ void setup() {
 void loop() {
   measure(false);
   measure(true);
+  measure(true,true);
   delay(3000);
 }

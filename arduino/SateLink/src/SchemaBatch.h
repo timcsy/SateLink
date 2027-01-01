@@ -5,6 +5,8 @@
 #define SATELINK_SCHEMA_BATCH 1
 #endif
 
+#include "SchemaSync.h"
+
 namespace SateLink {
 // Rows stay in their original sign/magnitude LEB representation until drain.
 // A packet is independently decodable, even after losing the previous packet.
@@ -99,13 +101,25 @@ class SchemaBatch {
     put(b+5,flight,4); put(b+9,seq,4); put(b+13,first,4);
     put(b+19,uint32_t(key),4); put(b+23,uint32_t(key>>32),4);
     uint8_t end=27;
+#if SATELINK_SCHEMA_SYNC
+    // Message ID (low byte) and three guard bytes prevent ID-only guesses.
+    if (compact && count==1) {
+      b[3]=247; memcpy(b+23,data,used); end=23+used;
+    } else
+#endif
     if (count==1) { memcpy(b+end,data,used); end+=used; }
     else if (compact && offsets[0]<=255 &&
              (count<3 || offsets[1]==2*offsets[0]) &&
              (count<4 || offsets[2]==3*offsets[0])) {
       // Only replace offsets with a period when all intervals match exactly.
+#if SATELINK_SCHEMA_SYNC
+      b[3]=246; b[24]=fields; b[25]=offsets[0];
+      end=26+encode(b+26,b[23]);
+      b[23]=uint8_t((b[23]<<4)|count);
+#else
       b[3]=243; b[24]=count; b[25]=fields; b[26]=offsets[0];
       end+=encode(b+end,b[23]);
+#endif
     } else {
       b[3]=242; b[28]=count; b[29]=fields; end=30;
       for(uint8_t i=1;i<count;++i) { put(b+end,offsets[i-1],2); end+=2; }

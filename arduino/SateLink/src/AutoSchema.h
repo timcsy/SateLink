@@ -26,6 +26,9 @@ class AutoSchema {
   uint32_t seq=0;
 #if SATELINK_SCHEMA_BATCH
   SchemaBatch batch;
+#if SATELINK_SCHEMA_SYNC
+  SchemaSync sync;
+#endif
   uint64_t previous=0;
   uint32_t previousMs=0;
   bool active=false;
@@ -41,7 +44,20 @@ class AutoSchema {
     return port.write(b,29+len)==size_t(29+len);
   }
  public:
+  SchemaSync::State syncState() const {
+#if SATELINK_SCHEMA_SYNC
+    return sync.state();
+#else
+    return SchemaSync::Idle;
+#endif
+  }
   bool drain(Print &port,uint32_t flight,bool force) {
+#if SATELINK_SCHEMA_SYNC
+    bool held=sync.holding();
+    if (!sync.service(port,millis(),force)) return false;
+    if (sync.holding()) return true;
+    if (held) force=true;
+#endif
 #if SATELINK_SCHEMA_BATCH
     if (batch.pending() && (force || batch.due(millis())))
       return batch.drain(port,flight,seq);
@@ -55,7 +71,10 @@ class AutoSchema {
     return false;
 #endif
   }
-  void reset(uint32_t first) {
+  void reset(uint32_t first,SchemaSync::Reader input=nullptr) {
+#if SATELINK_SCHEMA_SYNC
+    sync.reset(input);
+#endif
 #if SATELINK_SCHEMA_BATCH
     active=false;
 #endif
@@ -94,6 +113,30 @@ class AutoSchema {
     for (uint8_t i=0;i<n;i++) id=(id^desc[i])*1099511628211ULL;
     Entry *slot=nullptr;
     for (auto &e:cache) if (e.age && e.id==id) slot=&e;
+#if SATELINK_SCHEMA_SYNC
+    bool quick=active && previous==id && now-previousMs<=150;
+    bool force=!quick || !batch.fits(id,now,m);
+    if (force || sync.holding()) {
+      if (!drain(port,flight,force)) return ShortWrite;
+    } else if (!sync.service(port,now,false)) return ShortWrite;
+    bool broadcast=!slot || slot->age>=48 || now-slot->at>=5000;
+    if (broadcast) {
+      if (!drain(port,flight,true)) return ShortWrite;
+      if (!sync.announce(port,flight,seq,now,id,desc,n,!slot)) return ShortWrite;
+      if (!slot) slot=&cache[cursor++%4];
+      *slot={id,now,0,0};
+    }
+    ++slot->age;
+    bool compact=true;
+    for (const auto &e:cache)
+      if (e.age && e.id!=id && uint32_t(e.id)==uint32_t(id)) compact=false;
+    previous=id; previousMs=now; active=true;
+    batch.add(id,now,values,m,compact);
+    if (sync.holding() && !batch.full()) return Buffered;
+    if (quick && !batch.full() && !batch.due(now) && slot->age%4) return Buffered;
+    if (sync.holding() && !sync.service(port,now,true)) return ShortWrite;
+    return batch.drain(port,flight,seq) ? Sent:ShortWrite;
+#else
     uint8_t interval=16;
 #if SATELINK_SCHEMA_BATCH
     if (slot && slot->broadcasts>=3) interval=48;
@@ -125,6 +168,7 @@ class AutoSchema {
     if (!packet(port,flight,now,id,false)) return ShortWrite;
     ++seq;
     return Sent;
+#endif
   }
 };
 }

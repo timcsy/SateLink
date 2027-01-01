@@ -183,16 +183,16 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
     }
     let (mut custom, mut pending, mut invalid) = (0, 0, 0);
     for f in &frames {
-        if f.k == 240 && (f.q != 1 || catalog.learn(&f.p).is_err()) {
+        if matches!(f.k, 240 | 244) && (f.q != 1 || catalog.learn(&f.p).is_err()) {
             invalid += 1
         }
     }
-    let frames_have_format = frames.iter().any(|f| f.k == 240);
+    let frames_have_format = frames.iter().any(|f| matches!(f.k, 240 | 244));
     let mut seen = std::collections::BTreeSet::new();
     let expanded = frames.into_iter().flat_map(|f| {
         let rows = match f.k {
             242 => crate::schema::expand(&f),
-            243 => catalog.compact(f),
+            243 | 246 | 247 => catalog.compact(f),
             _ => Ok(vec![f]),
         };
         rows.unwrap_or_else(|_| {
@@ -205,7 +205,7 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
         if *clock.flight.get_or_insert(f.id) != f.id {
             return Err("請分開不同任務");
         }
-        if f.k == 240 {
+        if matches!(f.k, 240 | 244 | 245) {
             continue;
         }
         if matches!(f.k, 241 | 243) {

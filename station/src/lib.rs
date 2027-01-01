@@ -101,7 +101,7 @@ pub fn process(data: &[u8], mut record: impl FnMut(&Frame, &Frame, bool)) -> Str
             let n = 21 + u16at(s, 17) as usize;
             if n <= 4096 {
                 if let Some(f) = s.get(..n).and_then(parse) {
-                    if matches!(f.k, 240..=243) {
+                    if matches!(f.k, 240..=247) {
                         messages += 1;
                         s = &s[n..];
                         continue;
