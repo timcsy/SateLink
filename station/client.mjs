@@ -49,3 +49,30 @@ export async function feedback(wasm) {
     return new Uint8Array(m.memory.buffer, p + 4, len).slice();
   };
 }
+
+// Independent decoder. No serial writes. raw is the serial transcript, not CSV.
+export async function messages(wasm) {
+  const {
+    instance: { exports: m },
+  } = await WebAssembly.instantiate(wasm);
+  const enc = new TextEncoder(),
+    dec = new TextDecoder();
+  return (bytes, { interval = 0, temp = 18, calibration = null } = {}) => {
+    if (!(bytes instanceof Uint8Array))
+      throw new TypeError("Expected Uint8Array");
+    const header = enc.encode(
+      JSON.stringify({ interval, temp, calibration }) + "\n",
+    );
+    const size = bytes.length + header.length,
+      ptr = m.input(size);
+    const view = new Uint8Array(m.memory.buffer, ptr, size);
+    view.set(header);
+    view.set(bytes, header.length);
+    const out = m.messages();
+    const report = JSON.parse(
+      dec.decode(new Uint8Array(m.memory.buffer, out, m.size())),
+    );
+    if (report.error) throw new Error(report.error);
+    return report;
+  };
+}

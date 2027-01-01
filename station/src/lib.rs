@@ -1,6 +1,7 @@
 pub mod columns;
 mod fec;
 pub mod link;
+pub mod messages;
 pub mod text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
@@ -220,6 +221,17 @@ mod wasm {
                 } else {
                     super::decode(x)
                 }
+            });
+            v.as_ptr()
+        })
+    }
+    #[no_mangle]
+    pub extern "C" fn messages() -> *const u8 {
+        OUT.with_borrow_mut(|v| {
+            *v = IN.with_borrow(|x| {
+                super::messages::render(x)
+                    .unwrap_or_else(|e| serde_json::json!({"error":e}))
+                    .to_string()
             });
             v.as_ptr()
         })

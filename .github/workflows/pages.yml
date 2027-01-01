@@ -11,6 +11,9 @@ on:
       - station/**
       - tests/site.mjs
       - tests/serial-lesson.mjs
+      - tests/message-browser.mjs
+      - tests/messages.mjs
+      - tests/encoder.cpp
       - knowledge/lab.html
       - knowledge/replay/runs.csv
       - tests/lab-evidence.mjs
@@ -51,6 +54,7 @@ jobs:
           export SITE_URL=http://127.0.0.1:8613/
           node tests/site.mjs
           node tests/serial-lesson.mjs
+          node tests/message-browser.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -23,6 +23,17 @@ tools/boards.sh
 
 直接開啟 dist/SateLink.html，比較同一段振動以 1 Hz 與 10 Hz 取樣時的有效筆數。兩種資料由 C++ 編碼器現場產生。原始二進位可匯出並重新解碼。Web Serial 需要支援的瀏覽器和使用者授權。
 
+## 二進位轉 Message
+
+開啟[訊息範例](https://timcsy.github.io/SateLink/station.html#messages)或離線地面站，在 SL 二進位模式匯入檔案。
+選擇逐封包或時間窗，下載 SerialPortRx.log。命令列與瀏覽器使用同一份 Rust 格式化程式。
+[格式與驗證](knowledge/messages.md)
+
+~~~sh
+dist/satelink --messages site/temperature.bin > SerialPortRx.log
+dist/satelink --messages --temp 18 --interval 5 flight.bin > window.log
+~~~
+
 ## 從外部使用
 
 - Arduino IDE 安裝 dist/SateLink.zip。參見 [Arduino 介面](arduino/SateLink/README.md)。

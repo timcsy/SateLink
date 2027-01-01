@@ -141,6 +141,39 @@
     #serial {
       margin-left: auto;
     }
+    #messagePreview {
+      background: #102b39;
+      color: #a2f5d2;
+      border-radius: 10px;
+      padding: 16px;
+      font:
+        14px/1.7 ui-monospace,
+        monospace;
+      overflow: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 235px;
+    }
+    #messageBox input {
+      font: inherit;
+      width: 65px;
+      padding: 5px;
+    }
+    #messageBox textarea {
+      display: block;
+      width: 100%;
+      margin: 10px 0;
+    }
+    #messageBox summary {
+      cursor: pointer;
+      color: #006b61;
+    }
+    #messageBox h2 {
+      margin-right: auto;
+    }
+    #messageBox [hidden] {
+      display: none;
+    }
     @media (max-width: 650px) {
       body {
         padding: 13px;
@@ -209,6 +242,54 @@
   <div id="status" role="status"></div>
   <div id="latest"></div>
   <div id="stats"></div>
+  <section id="messageBox">
+    <div class="bar">
+      <h2>Message · 文字訊息</h2>
+      <button id="msgDemo">載入模擬封包</button>
+      <button id="msgDownload" disabled>下載 SerialPortRx.log</button>
+    </div>
+    <div class="bar">
+      <select id="msgRate" aria-label="文字取樣間隔">
+        <option value="0">逐封包</option>
+        <option value="1">每 1 秒</option>
+        <option value="2">每 2 秒</option>
+        <option value="5">每 5 秒</option>
+        <option value="10">每 10 秒</option>
+        <option value="30">每 30 秒</option>
+        <option value="60">每 60 秒</option>
+      </select>
+      <span
+        >溫度來源 ID
+        <input
+          id="msgTemp"
+          aria-label="溫度來源 ID"
+          type="number"
+          min="0"
+          max="255"
+          value="18"
+      /></span>
+      <small id="msgCount"></small>
+    </div>
+    <pre id="messagePreview"></pre>
+    <small
+      >從 SL
+      二進位轉出。逐封包保留每筆有效訊息，壓縮批次取末筆。選擇秒數後，每個時間窗各取最後一筆溫度、七路電壓與有效定位。畫面只列最後
+      12 行，下載含全部文字。請另存原始檔。</small
+    >
+    <details>
+      <summary>ADC 校正與輸出說明</summary>
+      請依通道 0 到 6
+      每行輸入一組「倍率,偏移」，以原始計數乘倍率再加偏移。缺少校正時略過 $ADC。
+      <textarea
+        id="msgCal"
+        rows="7"
+        aria-label="ADC 七路校正"
+        placeholder="每行一組，請使用自己的實測校正值"
+      ></textarea>
+      下載檔使用 ASCII、CRLF 換行。原版接收程式的 Data From File 請選
+      SerialPortRx.log。時間窗仍在接收時，最後一組會更新。
+    </details>
+  </section>
   <section hidden id="track">
     <h2>定位軌跡 · 北朝上</h2>
     <canvas id="map"></canvas><small id="fix"></small>
@@ -228,14 +309,96 @@
   </nav>
   <footer>
     資料只在本機處理。有效樣本以點顯示，缺口不補值。事件格代表該秒收到至少一筆有效樣本，不能用來判定完整率。<br />序列埠接收使用
-    Teensy USB 直連保留 115200，電台請依接收端 UART 設定選速率（8N1）。請在支援 Web Serial 的桌面瀏覽器開啟。請先保存再切換紀錄。
+    Teensy USB 直連保留 115200，電台請依接收端 UART 設定選速率（8N1）。請在支援
+    Web Serial 的桌面瀏覽器開啟。請先保存再切換紀錄。
   </footer>
   <script type="module">
     const $ = (id) => document.getElementById(id),
       bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-    import { station, feedback } from "./client.mjs";
+    import { station, feedback, messages } from "./client.mjs";
     const wasmBytes = bytes("@WASM@"),
-      decode = await station(wasmBytes);
+      decode = await station(wasmBytes),
+      convertMessages = await messages(wasmBytes);
+    const example = bytes("@MESSAGES@");
+    let transcript = "";
+    function showMessages() {
+      const demo = raw === example;
+      $("msgCal").disabled = demo;
+      $("msgDownload").disabled = true;
+      $("msgCount").textContent = "";
+      transcript = "";
+      const preview = $("messagePreview");
+      if (lastFormatText || !raw.length) {
+        preview.textContent = lastFormatText
+          ? "目前輸入是文字。請選 SL 二進位並載入原始封包。"
+          : "等待 SL 二進位資料";
+        return;
+      }
+      try {
+        const temp = $("msgTemp").valueAsNumber;
+        if (!Number.isInteger(temp) || temp < 0 || temp > 255)
+          throw Error("溫度來源 ID 須為 0 到 255 的整數");
+        const cal = $("msgCal").value.trim();
+        const calibration = demo
+          ? Array(7).fill([0.0025, 0])
+          : cal
+            ? cal.split(/\r?\n/).map((row) => {
+                const fields = row.split(",").map((x) => x.trim());
+                if (
+                  fields.length !== 2 ||
+                  fields.some((x) => !x || !Number.isFinite(Number(x)))
+                )
+                  throw Error("校正值每行需有兩個數字，以逗號分隔。");
+                return fields.map(Number);
+              })
+            : null;
+        if (calibration && calibration.length !== 7)
+          throw Error("請提供七路校正值，或留空略過電壓。");
+        const report = convertMessages(raw, {
+          temp,
+          interval: +$("msgRate").value,
+          calibration,
+        });
+        transcript = report.raw;
+        const [temperature, adc, gps] = report.counts;
+        $("msgCount").textContent =
+          "溫度 " +
+          temperature +
+          " · 電壓 " +
+          adc +
+          " · 定位 " +
+          gps +
+          " · " +
+          transcript.length +
+          " B" +
+          (demo
+            ? " · 模擬校正 0.0025 V／計數"
+            : report.adc_missing
+              ? " · 電壓資料或校正不完整"
+              : "");
+        preview.textContent = transcript
+          .trimEnd()
+          .split("\r\n")
+          .slice(-12)
+          .join("\n");
+        preview.scrollTop = preview.scrollHeight;
+        $("msgDownload").disabled = false;
+      } catch (e) {
+        preview.textContent =
+          e.message + "。可載入模擬封包查看 $Temp、$ADC 與 $GPGGA。";
+      }
+    }
+    for (const id of ["msgRate", "msgTemp", "msgCal"])
+      $(id).oninput = showMessages;
+    $("msgDownload").onclick = () => save("SerialPortRx.log", transcript);
+    $("msgDemo").onclick = () => {
+      if (recording) return;
+      source = "demo";
+      liveBytes = false;
+      $("format").selectedIndex = 0;
+      $("msgTemp").value = "18";
+      render(example, "模擬資料 / 溫度、電壓與定位");
+    };
     const labels = {
       1: "GPS",
       2: "高度 cm",
@@ -267,6 +430,7 @@
     function render(data, title) {
       raw = data;
       lastFormatText = text();
+      showMessages();
       $("name").textContent = title;
       // A serial chunk may stop in the middle of a valid number.
       const complete =
@@ -716,7 +880,7 @@
             }
           }, 500);
         }
-        for (const id of ["early", "late", "file", "format"])
+        for (const id of ["early", "late", "msgDemo", "file", "format"])
           $(id).disabled = true;
         $("serial").disabled = false;
         $("serial").textContent = "停止接收";
@@ -759,11 +923,12 @@
         $("baud").disabled = false;
         $("serial").disabled = false;
         $("serial").textContent = "連接序列埠";
-        for (const id of ["early", "late", "file", "format"])
+        for (const id of ["early", "late", "msgDemo", "file", "format"])
           $(id).disabled = false;
         if (error) $("status").textContent = error;
       }
     };
-    $("early").click();
+    if (location.hash === "#messages") $("msgDemo").click();
+    else $("early").click();
   </script>
 </html>

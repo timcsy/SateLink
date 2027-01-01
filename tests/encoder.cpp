@@ -5,6 +5,27 @@ struct Output {
 } out;
 int main(int argc,char** argv){
   uint32_t seq=0;
+  if(argc>1 && argv[1][0]=='m'){
+    using namespace SateLinkText::detail;
+    // Six seconds of generic, simulated calibration and navigation data.
+    for(uint32_t t=0;t<6;t++){
+      auto emit=[&](uint8_t kind,const uint8_t* payload,uint8_t n){
+        uint8_t b[64]={'S','L',1,kind,1};
+        put(b+5,42,4);put(b+9,seq++,4);put(b+13,t*1000,4);put(b+17,n,2);
+        for(uint8_t j=0;j<n;j++)b[19+j]=payload[j];
+        seal(b,19+n);out.write(b,21+n);
+      };
+      uint8_t temp[3]={18};put(temp+1,2631-t,2);emit(35,temp,3);
+      uint8_t power[36]={7};
+      for(int i=0;i<7;i++){power[1+5*i]=i;put(power+4+5*i,1000+100*i,2);}
+      emit(64,power,36);
+      uint8_t gps[20]={};
+      put(gps,36000+t,4);put(gps+4,240000000+t*1000,4);
+      put(gps+8,1210000000,4);put(gps+12,12000+t*120,4);
+      gps[16]=1;gps[17]=9;put(gps+18,90,2);emit(32,gps,20);
+    }
+    return 0;
+  }
   if(argc>1){
     using namespace SateLinkText::detail;
     int hz=argv[1][1]?10:1;

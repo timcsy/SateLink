@@ -1,7 +1,24 @@
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 fn main() -> io::Result<()> {
     let mut bytes = vec![];
     let mut args = std::env::args().skip(1).peekable();
+    let mut options = serde_json::json!({"interval":0,"temp":18});
+    let messages = args.peek().is_some_and(|s| s == "--messages");
+    if messages {
+        args.next();
+        while let Some(flag) = args.next_if(|s| s.starts_with("--")) {
+            let value = args.next().ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidInput, "Missing option value")
+            })?;
+            let key = match flag.as_str() {
+                "--interval" => "interval",
+                "--temp" => "temp",
+                "--calibration" => "calibration",
+                _ => return Err(io::Error::new(io::ErrorKind::InvalidInput, flag)),
+            };
+            options[key] = serde_json::from_str(&value)?;
+        }
+    }
     let text = args.peek().is_some_and(|s| s == "--text");
     if text {
         args.next();
@@ -11,6 +28,21 @@ fn main() -> io::Result<()> {
             io::stdin().read_to_end(&mut bytes)?;
         }
         Some(path) => bytes = std::fs::read(path)?,
+    }
+    if messages {
+        if args.next().is_some() || text {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Use --messages [options] file.bin",
+            ));
+        }
+        let report = satelink::messages::convert(&bytes, &options)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        eprintln!(
+            "counts={} skipped={} errors={} adc_missing={}",
+            report["counts"], report["skipped"], report["errors"], report["adc_missing"]
+        );
+        return io::stdout().write_all(report["raw"].as_str().unwrap().as_bytes());
     }
     let report = if text {
         satelink::text::decode(&bytes)
