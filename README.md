@@ -1,6 +1,6 @@
 # SateLink 0.18
 
-[開啟 SateLink 開發工作區](knowledge/lab.html) · 下載 HTML 後直接用瀏覽器開啟。按 Tab 採納提問，按 Enter 送出。
+[線上開啟 SateLink 開發工作區](https://timcsy.github.io/SateLink/) · [離線版](knowledge/lab.html) 可下載後直接用瀏覽器開啟。按 Tab 採納提問，按 Enter 送出。
 [版本與提交對照](knowledge/revisions.md)
 
 獨立的 SL v1 遙測工具。Arduino 負責編碼，Rust 解碼器可編譯成命令列或 WebAssembly。應用程式自行管理任務設定、教材、底圖、資料集與整合測試。核心不讀取其他儲存庫。
