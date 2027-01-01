@@ -1,5 +1,5 @@
-# SateLink 0.8
+# SateLink 0.9
 
-Add delayed replay, XOR parity, redundancy and rate estimates.
+Implement selective repeat for missing event batches.
 
 Reconstructed development snapshot with generic identifiers and examples. The original revision is recorded in the commit trailer.
