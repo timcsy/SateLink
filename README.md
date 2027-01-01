@@ -27,7 +27,9 @@ tools/boards.sh
 
 [自訂 $Science 與自動格式廣播](knowledge/auto-schema.md) · Arduino 範例 AutoMessage。先寫文字，再只改 BINARY_MODE 切換二進位。
 
-[穩定飛行與按需同步](knowledge/stable-flight.md) · 確認後每分鐘只公告版本。若確認後回程可能中斷，請為備援站預載格式，或在引入 SateLink 前設定 `#define SATELINK_STABLE_SCHEMA 0` 保留週期完整廣播。
+[Schema 輪播比較](knowledge/carousel.md) · [穩定飛行與按需同步](knowledge/stable-flight.md)
+
+收到 ACK 後，所有格式共用每 60 秒 29 B 的輪播預算。回程中斷後，新站可被動拼回格式並回填收到的量測。預設為獨立 XOR 輪播，保留既有量測封包。若飛行端與地面站都已更新，可在引入 SateLink 前加上 `#define SATELINK_CAROUSEL 3` 加快換站。設為 0 可使用前版版本公告。
 
 [啟動同步、Message ID、ACK 與單向降級](knowledge/schema-sync.md) · [前版批次與差分](knowledge/schema-batches.md)
 

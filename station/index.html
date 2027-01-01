@@ -444,10 +444,10 @@
         if (learned.length || report.pending || report.invalid)
           $("msgCount").textContent += " · 自訂 " + report.custom +
             " · 等待格式 " + report.pending + " · 無效 " + report.invalid;
-        if(report.versions) $("msgCount").textContent+=" · 版本公告 "+report.versions;
+        if(report.versions) $("msgCount").textContent+=" · 格式公告與碎片 "+report.versions;
         if(source==="serial"&&sessionFormats.length) $("msgCount").textContent+=" · 本分頁暫存 "+sessionFormats.length;
         if (report.pending && !transcript)
-          preview.textContent = "等待格式廣播，收到後會回填。也可以預載格式檔。";
+          preview.textContent = "等待完整格式或輪播碎片，拼齊並驗證後會回填。也可以預載格式檔。";
         $("msgDownload").disabled = !transcript;
       } catch (e) {
         preview.textContent =

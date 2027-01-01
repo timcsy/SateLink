@@ -57,6 +57,12 @@ void emit(int profile,int i) {
       Telemetry.print(1013.2-i/10.,1);
       Telemetry.print(",");
       Telemetry.println(65.42+i/100.,2);break;
+    case 14:
+      Telemetry.print("$Science,Temperature,Pressure,Humidity,Acceleration,Velocity,");
+      Telemetry.println(i);break;
+    case 15:
+      Telemetry.print("$12345678901234567890123456789012345678901234567890123456789012345678901234567");
+      Telemetry.println(i);break;
     case 9:
       Telemetry.print("$Wide,");
       for(int j=0;j<14;j++) Telemetry.print(100000000UL+i+j);

@@ -79,6 +79,7 @@ struct Page {
 }
 #[derive(Default)]
 pub struct Feedback {
+    carousel: crate::carousel::Collector,
     acknowledgments: Vec<u8>,
     // Only recent bindings, never an unbounded list of radio-supplied IDs.
     known: BTreeMap<u32, u64>,
@@ -173,6 +174,7 @@ impl Feedback {
         if self.flight != Some(f.id) {
             if self.flight.is_some() {
                 self.known.clear();
+                self.carousel = Default::default();
             }
             self.flight = Some(f.id);
             self.missing.clear();
@@ -181,6 +183,23 @@ impl Feedback {
             self.total = 0
         }
         self.total += f.raw.len() as u64;
+        let mut inner;
+        let f = if matches!(f.k, 250..=254) {
+            inner = f.clone();
+            match self.carousel.accept(&mut inner) {
+                Ok(Some(map)) => {
+                    self.seed(&map);
+                }
+                Ok(None) => {}
+                Err(_) => return,
+            }
+            if inner.k == 250 {
+                return;
+            }
+            &inner
+        } else {
+            f
+        };
         // The Auto Schema transmitter has no rate-control loop. Preserve
         // E7 reports as soon as any other traffic uses the link.
         if !matches!(f.k, 242 | 244..=249) {

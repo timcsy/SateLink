@@ -81,6 +81,9 @@ class SchemaBatch {
     return pos+(bit!=0);
   }
  public:
+#if SATELINK_STABLE_SCHEMA && SATELINK_CAROUSEL
+  Carousel carousel;
+#endif
   bool pending() const { return count!=0; }
   bool full() const { return count==4; }
   bool due(uint32_t now) const { return count && now-first>=300; }
@@ -97,7 +100,7 @@ class SchemaBatch {
   bool drain(Print &port,uint32_t flight,uint32_t &seq) {
     using namespace SateLinkText::detail;
     if (!count) return true;
-    uint8_t b[166]={'S','L',1,241,1};
+    uint8_t b[166+(SATELINK_STABLE_SCHEMA && SATELINK_CAROUSEL==3 ? 29:0)]={'S','L',1,241,1};
     put(b+5,flight,4); put(b+9,seq,4); put(b+13,first,4);
     put(b+19,uint32_t(key),4); put(b+23,uint32_t(key>>32),4);
     uint8_t end=27;
@@ -125,6 +128,9 @@ class SchemaBatch {
       for(uint8_t i=1;i<count;++i) { put(b+end,offsets[i-1],2); end+=2; }
       end+=encode(b+end,b[27]);
     }
+#if SATELINK_STABLE_SCHEMA && SATELINK_CAROUSEL==3
+    carousel.attach(b,end);
+#endif
     put(b+17,end-19,2); seal(b,end);
     if (port.write(b,end+2)!=size_t(end+2)) return false;
     seq+=count; used=count=0;

@@ -172,7 +172,7 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
     let mut buckets = std::collections::BTreeMap::new();
     let mut skipped = 0;
     let mut adc_missing = false;
-    let frames = reader.feed(data, true);
+    let mut frames = reader.feed(data, true);
     let mut catalog = crate::schema::Catalog::default();
     if let Some(seed) = c.get("schemas") {
         for bytes in
@@ -182,16 +182,60 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
         }
     }
     let (mut custom, mut pending, mut invalid) = (0, 0, 0);
+    // Standalone fragments leave the list before expansion. Check mission
+    // boundaries first so a different flight cannot seed this capture.
+    if let Some(first) = frames.first() {
+        if frames.iter().any(|f| f.id != first.id) {
+            return Err("請分開不同任務");
+        }
+    }
+    let mut collector = crate::carousel::Collector::default();
+    let mut fragments = 0;
+    let mut fingerprints = Vec::new();
+    frames.retain_mut(|f| {
+        if !matches!(f.k, 250..=254) {
+            return true;
+        }
+        let id = if f.k == 250 {
+            u64::from(f.seq) | (u64::from(f.ms) << 32)
+        } else if f.p.len() >= 29 {
+            u64::from_le_bytes(f.p[f.p.len() - 29..][..8].try_into().unwrap())
+        } else {
+            invalid += 1;
+            return false;
+        };
+        match collector.accept(f) {
+            Ok(map) => {
+                fragments += 1;
+                fingerprints.push(id);
+                if let Some(m) = map {
+                    if catalog.learn(&m).is_err() {
+                        invalid += 1;
+                    }
+                }
+                f.k != 250
+            }
+            Err(_) => {
+                invalid += 1;
+                false
+            }
+        }
+    });
     for f in &frames {
         if matches!(f.k, 240 | 244) && (f.q != 1 || catalog.learn(&f.p).is_err()) {
             invalid += 1
         }
     }
     let frames_have_format = frames.iter().any(|f| matches!(f.k, 240 | 244));
-    let versions = frames
+    invalid += fingerprints
         .iter()
-        .filter(|f| f.k == 248 && f.q == 1 && f.p.len() == 8)
+        .filter(|id| !catalog.check_version(&id.to_le_bytes()))
         .count();
+    let versions = fragments
+        + frames
+            .iter()
+            .filter(|f| f.k == 248 && f.q == 1 && f.p.len() == 8)
+            .count();
     invalid += frames
         .iter()
         .filter(|f| f.k == 248 && (f.q != 1 || !catalog.check_version(&f.p)))

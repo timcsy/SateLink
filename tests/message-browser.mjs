@@ -20,9 +20,9 @@ try {
   const convert = await messages(fs.readFileSync("dist/satelink.wasm"));
   const sample = fs.readFileSync("dist/messages.bin");
   const cal = Array(7).fill([0.0025, 0]);
-  const save = async (id) => {
-    const pending = p.waitForEvent("download");
-    await p.click("#" + id);
+  const save = async (id, page = p) => {
+    const pending = page.waitForEvent("download");
+    await page.click("#" + id);
     const f = await pending;
     if (id === "msgDownload")
       assert.equal(f.suggestedFilename(), "SerialPortRx.log");
@@ -44,12 +44,34 @@ try {
   await p.fill("#msgCal", "0.0025,0");
   assert(await p.isDisabled("#msgDownload"));
   await p.fill("#msgCal", "");
+  // Isolate late-join downloads from the existing classroom session.
+  const late = await browser.newPage();
+  late.on("pageerror", (err) => errors.push(err.message));
+  await late.goto(p.url());
+  await late.waitForSelector(".hit");
+  for (const mode of [1, 2, 3]) {
+    const file = "join-" + mode + ".bin";
+    await late.setInputFiles("#file", "dist/" + file);
+    await late.waitForFunction(
+      (name) => document.querySelector("#name").textContent === name,
+      file,
+    );
+    const received = fs.readFileSync("dist/" + file);
+    const restored = convert(received).raw;
+    assert(restored.startsWith("$Science,"));
+    assert.equal((await save("msgDownload", late)).toString(), restored);
+    assert.deepEqual(await save("raw", late), received);
+  }
+  await late.close();
   await p.setViewportSize({ width: 390, height: 844 });
   assert(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
   await p.click("#customDemo");
-  assert.match(await p.innerText("#messagePreview"), /Science,26.31,1013.2,65.42/);
+  assert.match(
+    await p.innerText("#messagePreview"),
+    /Science,26.31,1013.2,65.42/,
+  );
   await p.setInputFiles("#file", "dist/custom.bin");
   await p.waitForFunction(() =>
     document.querySelector("#msgCount").textContent.includes("自訂 160"),

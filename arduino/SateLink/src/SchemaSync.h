@@ -12,6 +12,7 @@
 #define SATELINK_STABLE_SCHEMA SATELINK_SCHEMA_SYNC
 #endif
 
+#include "Carousel.h"
 namespace SateLink {
 // One outstanding announcement. The complete descriptor, mission, first
 // sequence and timestamp bind the ACK to this particular transmission.
@@ -21,6 +22,9 @@ class SchemaSync {
     uint64_t id;
     uint32_t at;
     uint8_t age, broadcasts;
+#if SATELINK_STABLE_SCHEMA && SATELINK_CAROUSEL
+    uint32_t seen=0;
+#endif
     bool stable=false, requested=false;
     Entry(uint64_t key=0,uint32_t now=0,uint8_t a=0,uint8_t b=0)
       :id(key),at(now),age(a),broadcasts(b){}

@@ -9,13 +9,14 @@ function split(buf, at) {
     const b = buf.subarray(pos, pos + 21 + buf.readUInt16LE(pos + 17));
     const k = b[3],
       ms = b.readUInt32LE(13);
-    const n = [240, 244, 245, 248, 249, 231].includes(k)
+    const type = [241, 242, 246, 247][k - 251] ?? k;
+    const n = [240, 244, 245, 248, 249, 250, 231].includes(k)
       ? 0
-      : k === 241 || k === 247
+      : type === 241 || type === 247
         ? 1
-        : k === 246
+        : type === 246
           ? b[23] & 15
-          : k === 243
+          : type === 243
             ? b[24]
             : b[28];
     assert.equal(b.length, 21 + b.readUInt16LE(17));

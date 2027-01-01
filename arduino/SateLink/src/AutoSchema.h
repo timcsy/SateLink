@@ -74,6 +74,9 @@ class AutoSchema {
   void reset(uint32_t first,SchemaSync::Reader input=nullptr) {
 #if SATELINK_SCHEMA_SYNC
     sync.reset(input,cache);
+#if SATELINK_STABLE_SCHEMA && SATELINK_CAROUSEL
+    batch.carousel=Carousel();
+#endif
 #endif
 #if SATELINK_SCHEMA_BATCH
     active=false;
@@ -123,10 +126,16 @@ class AutoSchema {
 #if SATELINK_STABLE_SCHEMA
     if (slot && slot->stable && !slot->requested) {
       broadcast=false;
+#if SATELINK_CAROUSEL
+      slot->seen=now;
+      if (now-slot->at>=60000UL && !batch.carousel.offer(port,flight,now,cache,*slot,desc,n))
+        return ShortWrite;
+#else
       if (now-slot->at>=60000UL) {
         if (!sync.version(port,flight,seq,now,id)) return ShortWrite;
         slot->at=now;
       }
+#endif
     } else if (slot && slot->requested) broadcast=true;
 #endif
     if (broadcast) {

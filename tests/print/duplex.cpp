@@ -31,4 +31,5 @@ int main(){
     printf("\n");fflush(stdout);
     radio.tx.clear();
   }
+  return 0;
 }
