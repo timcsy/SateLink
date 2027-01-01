@@ -541,3 +541,20 @@ h2 {
   color: #335952;
   border: none;
 }
+.path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #edf7f4;
+  padding: 18px;
+  border-radius: 12px;
+}
+.path span {
+  font: 14px monospace;
+  color: #006c60;
+}
+article h3 {
+  margin-top: 24px;
+}

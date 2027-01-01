@@ -1725,7 +1725,7 @@ void loop() {
                 ".begin(Serial, false);",
             ) +
             paragraph(
-              "最後一行會放進 setup。第一個參數 Serial 指定實際出口；第二個參數 false 表示先送文字。原本的 Serial.begin(115200) 仍負責設定連線速度，這兩個 begin 各管一件事。",
+              "最後一行會放進 setup。第一個參數 Serial 指定實際出口；第二個參數 false 表示先送文字。Serial.begin(115200) 初始化序列埠，Teensy 4.1 的原生 USB 會忽略速率，這兩個 begin 各管一件事。",
             ) +
             paragraph(
               "我會先用跟剛才一樣的三筆資料驗收。如果改完連文字都長得不一樣，就先停下來查；文字對得上，再把 false 換成 true。",
@@ -1847,7 +1847,7 @@ void loop() {
         3,
         "我不想每次換成二進位都要整個重寫。能不能讓我先照原本的方式把一行印完，你再自動幫我轉？也幫我看看這樣會不會慢很多。",
         "我先試最少動到你程式的做法。把原本要印到序列埠的字收進緩衝區，等換行再拆欄位、找出序號和溫度，交給二進位編碼器。這條路確實能工作。",
-        "這幾個數字來自同一顆模擬 Uno，都是編完寫到記憶體為止。16,277 ÷ 7,447 約 2.19，光是編碼就花了原本兩倍多的週期。值得追的是多出來的那段工作：26.31 先變成五個字元，接著又被拆回數字。",
+        "這是早期的效能對照，不能當成 Teensy 4.1 的實測。這幾個數字來自同一顆模擬 Uno，都是編完寫到記憶體為止。16,277 ÷ 7,447 約 2.19，光是編碼就花了原本兩倍多的週期。值得追的是多出來的那段工作：26.31 先變成五個字元，接著又被拆回數字。",
       );
       const binaryStep = steps.find((s) => s.id === 4);
       binaryStep.hints = [
@@ -2351,7 +2351,7 @@ void loop() {
       );
       opening(
         "size",
-        "我先假設無線電每秒能送 384 個位元組，後面簡寫成 384 B/s。這是我故意選的一條窄通道，方便把問題逼出來。程式裡的 115200 是板子跟序列埠說話的速率，不能拿它保證另一頭的無線電也跟得上。",
+        "我先假設無線電每秒能送 384 個位元組，後面簡寫成 384 B/s。這是我故意選的一條窄通道，方便把問題逼出來。Teensy 4.1 的原生 USB 會忽略程式裡的 115200，不能拿它保證另一頭的無線電也跟得上。",
       );
       promptFor(
         2,
@@ -2833,6 +2833,7 @@ void loop() {
         closeMenu();
         $("filename").textContent = file.name;
         $("source").textContent = file.data;
+        if (file.name.endsWith(".ino")) window.paintArduino?.($("source"));
         $("ref").textContent = file.ref;
         $("downloadFile").onclick = () => saveFile(file.name, file.data);
         $("viewer").showModal();
@@ -2966,6 +2967,15 @@ void loop() {
 
         const body = document.createElement("div");
         body.innerHTML = steps[j].reply(r.choice, r.num, r);
+        if (window.paintArduino)
+          for (const pre of body.querySelectorAll("pre")) {
+            if (
+              /(?:Serial|Telemetry|LinkOut|Radio)\.|#include|void loop|sendReading\(/.test(
+                pre.textContent,
+              )
+            )
+              window.paintArduino(pre);
+          }
         bot.append(body);
         button(bot, "▤　" + file.name + "　↗", () => view(file), "file");
         if (file.name === "probe.ino")

@@ -10,6 +10,7 @@ on:
       - arduino/SateLink/**
       - station/**
       - tests/site.mjs
+      - tests/serial-lesson.mjs
       - knowledge/lab.html
       - knowledge/replay/runs.csv
       - tests/lab-evidence.mjs
@@ -47,7 +48,9 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8613/ -o /dev/null
-          SITE_URL=http://127.0.0.1:8613/ node tests/site.mjs
+          export SITE_URL=http://127.0.0.1:8613/
+          node tests/site.mjs
+          node tests/serial-lesson.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

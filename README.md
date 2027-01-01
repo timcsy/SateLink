@@ -39,3 +39,21 @@ tools/boards.sh
 ## 中文教學網站
 
 執行 `tools/site.sh` 建置 `dist/web`。函式庫、12 份草稿、WASM 地面站與開發回放都取自同一份原始碼。動畫影片是預先製作的靜態檔案，建置不需要語音服務。用 HTTP 伺服器提供這個目錄後，設定 `SITE_URL` 為網址，執行 `node tests/site.mjs`。瀏覽器序列埠需要安全來源與使用者授權。
+
+### 從學生下載的 ZIP 驗證序列輸出
+
+先建置網站。安裝 simavr、libelf、pkg-config、Arduino CLI 與 arduino:avr 後執行 `tools/capture-uno.sh`，也可將剛下載的 ZIP 路徑作為第一個參數。腳本分兩種模式編譯 TelemetryBasic，在 16 MHz 的模擬 Uno 跑 3.5 秒並擷取 UART0。將 `SITE_URL` 指向網站後執行 `UNO_DIR=dist/uart node tests/serial-lesson.mjs`。測試把每批 7 B 交給模擬的 Web Serial，核對即時筆數、溫度、停止接收、下載、重新連線及半行文字。省略 UNO_DIR 則使用網站提供的兩份固定樣本。這不涵蓋實體 USB 驅動、線材與裝置權限對話框。
+
+### Teensy 4.1
+
+參見[從 USB 到無線](https://timcsy.github.io/SateLink/#guide/radio)。建置網站後，執行以下指令編譯下載包與教學頁另附的 RadioTemperature。模式可切換的程式會編譯兩次。驗證環境為 Teensy 4.1、USB Serial、Teensy 1.62.0（含 OneWire）及 DallasTemperature 4.1.0。
+
+```sh
+export ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS=https://www.pjrc.com/teensy/package_teensy_index.json
+arduino-cli core update-index
+arduino-cli core install teensy:avr@1.62.0
+arduino-cli lib install DallasTemperature@4.1.0
+tools/teensy.sh
+```
+
+上面的 Uno UART 測試僅供通訊格式回歸。Mega 範例的 SD 與 Serial1 配置不能直接套用到課堂電台。

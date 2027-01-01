@@ -9,6 +9,8 @@
       content="從 Arduino 第一筆溫度，到 SL v1 封包與地面站。中文動畫、可執行範例、協定規格與開發回放。"
     />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="arduino-code.css" />
+    <script defer src="arduino-code.js"></script>
     <script defer src="examples.js"></script>
     <script defer src="app.js"></script>
   </head>
@@ -65,12 +67,31 @@
             ><a href="#guide/upload">02　上傳第一支程式</a
             ><a href="#guide/read">03　看懂第一行資料</a
             ><a href="#guide/connect">04　接上地面站</a
+            ><a href="#guide/radio">05　從 USB 到無線</a
             ><a href="#reference/trouble">遇到問題</a>
           </aside>
           <article>
             <h2 id="install">01　安裝函式庫</h2>
             <p>
-              準備一塊 Arduino Uno R3、能傳資料的 USB 線，以及裝好 Arduino IDE
+              今天要讓電腦收到 Arduino 送來的溫度。一開始讓 Arduino IDE
+              顯示文字，確認程式有在跑，再把同一條 USB
+              線交給瀏覽器當地面站。兩個程式不能同時占用序列埠。
+            </p>
+            <div class="path">
+              <b>Teensy 4.1</b><span>USB Serial　→</span><b>IDE 或地面站</b>
+            </div>
+            <p>
+              如果還沒安裝，先到
+              <a
+                href="https://www.arduino.cc/en/software/"
+                target="_blank"
+                rel="noopener"
+                >Arduino 官方網站下載 Arduino IDE 2 ↗</a
+              >。請在電腦上操作。首次使用，打開 IDE 偏好設定，在「額外的開發板管理員網址」另加一行</p>
+            <pre>https://www.pjrc.com/teensy/package_teensy_index.json</pre>
+            <p>按確定，在左側「開發板管理員」搜尋 teensy，安裝 Teensy 平台。選「工具 → 開發板 → Teensy → Teensy 4.1」，再選「工具 → USB Type → Serial」。<a href="https://www.pjrc.com/teensy/td_download.html">PJRC 安裝圖解 ↗</a></p>
+            <p>
+              準備一塊 Teensy 4.1、能傳資料的 USB 線，以及裝好 Arduino IDE
               的電腦。第一個範例固定送出 26.31 °C，不需要外接感測器、電台或 SD
               卡。
             </p>
@@ -92,12 +113,37 @@
             </ol>
             <h2 id="upload">02　上傳第一支程式</h2>
             <p>
-              接上 USB，在 IDE 選擇
-              <b>Arduino Uno</b> 和插入後出現的序列埠。確認
+              先看「工具 → 連接埠」原本有哪些選項，接上 USB 後再看一次。在 IDE
+              選擇
+              <b>Teensy 4.1</b> 和插入後出現的序列埠。確認
               <code>BINARY_MODE</code> 是 <code>0</code>，按 ✓ 驗證，再按 →
-              上傳。也可以將下面整段複製到空白草稿。
+              上傳。若工具提示按鍵，短按一次板上的 Program 鍵。等上傳完成，再核對一次連接埠。已打開 TelemetryBasic
+              的話不用再貼一次，否則會有兩份 setup 和 loop。
             </p>
             <div data-code="TelemetryBasic"></div>
+            <details>
+              <summary>對照程式看每一行在做什麼</summary>
+              <dl>
+                <dt>setup()　只執行一次</dt>
+                <dd>
+                  Serial.begin 設定 USB 序列通訊速度。Telemetry.begin
+                  把資料交給這個序列埠，按照開關決定輸出格式。
+                </dd>
+                <dt>loop()　反覆執行</dt>
+                <dd>
+                  每一輪都把 temperature 設成 26.31。後面的 f
+                  表示這是浮點數，不是華氏。三次 print
+                  依序寫出裝置標頭、序號、溫度標籤。println
+                  寫完數值並結束這一筆。
+                </dd>
+                <dt>digitalWrite 與 delay</dt>
+                <dd>
+                  內建 LED
+                  在程式偵測到傳送錯誤時亮起。沒亮不代表電腦一定收到。delay(1000)
+                  等一秒再開始下一輪。
+                </dd>
+              </dl>
+            </details>
             <p class="call">
               切換上方的模式只會改這份程式碼。每次修改後，都要把新程式上傳到板子，並在接收端另選相同格式。
             </p>
@@ -105,7 +151,7 @@
             <p>
               打開 IDE 的「序列監控視窗」，速率選
               <b>115200 baud</b
-              >。文字模式下大約每秒多一行。連線時板子可能重新啟動，第一眼看到的序號不一定是
+              >。<a href="https://www.pjrc.com/teensy/td_serial.html">Teensy 的 USB Serial</a> 會忽略這個速率，接電台的 Serial2 才需要雙方設成一致。文字模式下大約每秒多一行。連線時板子可能重新啟動，第一眼看到的序號不一定是
               1。
             </p>
             <pre>
@@ -132,29 +178,127 @@ SENSOR,3,TEMP,26.31</pre>
               </dd>
             </dl>
             <h2 id="connect">04　接上地面站</h2>
+            <div data-film="connect"></div>
+            <h3>先確認文字能抵達</h3>
             <ol>
               <li>
-                先關閉 IDE 的序列監控視窗和序列繪圖家，讓瀏覽器能獨占序列埠。
+                把 Arduino IDE
+                底部的序列監控視窗關閉，序列繪圖家也要關閉。<strong
+                  >USB 線留著。</strong
+                >只是換一個程式接收資料。
               </li>
               <li>
-                用支援 Web Serial 的桌面版 Chrome 或 Edge 開啟<a href="#station"
-                  >地面站</a
-                >。格式選「溫度文字」，先不要勾回報，按「連接序列埠」，只選自己的板子。
+                請在桌面版 Chrome 或 Edge 開啟<a href="#station">地面站</a
+                >。第一張振動圖是內建示範，尚未讀取你的板子。把「SL
+                二進位」改成「溫度文字」。下方回報選項留白。
               </li>
               <li>
-                確認有效行數增加，保存原始檔，再按「停止接收」。把程式中的
-                <code>#define BINARY_MODE 0</code> 改為
-                <code>1</code>，重新上傳。
+                按「連接序列埠」，在瀏覽器跳出的清單選擇剛才 IDE
+                用的板子，按「連線」。剛開啟時板子可能重啟，請等幾秒。
               </li>
               <li>
-                切換地面站到「SL
-                二進位」，重新連線。確認「通過校驗封包」增加，溫度仍是同一個值。接收文字時沒有板上的採樣時間，二進位則有。
+                看到「正在接收」、有效格式行數持續增加，以及最新溫度
+                <b>26.31 °C</b
+                >，表示文字已經抵達。若你改過程式中的數字，以你的設定為準。圖上的點排成水平線是正常的。
               </li>
             </ol>
-            <p class="call">
-              序列埠不支援或沒有板子時，到實作教學下載一個封包，再在地面站按「開啟紀錄」。也可以直接比較內建的
-              1 Hz 和 10 Hz 模擬資料。
+            <div class="call">
+              <strong>怎麼確定不是示範資料？</strong>
+              按「停止接收」再保存原始檔。回到 IDE，把 <code>26.31f</code> 改成
+              <code>-0.05f</code>，重新上傳文字版再連一次。最新溫度應該跟著變成
+              −0.05 °C。接著保留這個數值，讓兩種格式有相同的比較基準。
+            </div>
+            <h3>再把兩端切到二進位</h3>
+            <ol>
+              <li>
+                按「停止接收」，保存原始檔或匯出
+                CSV。只切換分頁並不會釋放序列埠。等按鈕變回「連接序列埠」，再回
+                IDE。
+              </li>
+              <li>
+                只改 <code>#define BINARY_MODE 0</code> 為
+                <code>#define BINARY_MODE 1</code
+                >，按上傳。這次不開文字監控視窗。
+              </li>
+              <li>
+                地面站改選「SL
+                二進位」，重新連接同一塊板子。看到「通過校驗封包」持續增加，最新溫度仍和文字版一樣，就完成了。結束時先停止接收，再存檔。
+              </li>
+            </ol>
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>板子上的設定</th>
+                    <th>地面站選項</th>
+                    <th>成功時增加的數字</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>0</td>
+                    <td>溫度文字</td>
+                    <td>有效格式行數</td>
+                  </tr>
+                  <tr>
+                    <td>1</td>
+                    <td>SL 二進位</td>
+                    <td>通過校驗封包</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <details>
+              <summary>匯出的溫度怎麼變成 2631？</summary>
+              <p>
+                地面站把最新溫度換算成攝氏度。原始圖表和 CSV
+                的溫度則以百分之一度記錄。文字版看
+                temperature_centiC；二進位版看 channel 為 35 的 v1。2631 ÷ 100
+                就是 26.31 °C，−5 ÷ 100 是 −0.05 °C。先檢查 flags，4
+                代表失敗，不能當成零度。
+              </p>
+            </details>
+            <p>
+              如果收不到，先看<a href="#reference/trouble">故障排查</a
+              >。也可以<a href="station.html" target="_blank" rel="noopener"
+                >單獨開啟地面站 ↗</a
+              >，讓指南和接收畫面並排。兩個地面站只連其中一個。
             </p>
+            <p class="call">
+              沒有板子也能走完收件流程。下載以模擬器執行 TelemetryBasic 產生
+              的<a href="temperature.txt" download>四筆文字</a>與<a
+                href="temperature.bin"
+                download
+                >四筆二進位</a
+              >。在地面站選好格式，按「開啟紀錄」匯入對應檔案。兩次都應顯示 4
+              筆和 26.31 °C。開檔只重播資料，不會持續增加。
+            </p>
+            <h2 id="radio">05　從 USB 到無線</h2>
+            <p>影片的電腦直接接 Teensy，看到固定的 26.31 只代表編碼和解碼通了。換成無線後，電腦應該選哪個埠？</p>
+            <dl>
+              <dt>USB 直連</dt><dd>Teensy 的 Serial → USB → 同一台電腦。用 TelemetryBasic 和地面站預設的 115200。</dd>
+              <dt>無線下傳</dt><dd>Teensy 的 Serial2（RX2 腳 7、TX2 腳 8）→ E220 發射端 → 空中 → E220 接收端 → 地面板 CP2102 → 地面電腦。選地面板的埠，課堂兩端 UART 建議 9600、8N1，依實際讀回值為準。</dd>
+              <dt>定位輸入</dt><dd>GNSS → Serial5（RX5 腳 21、TX5 腳 20，115200）。持續收完整行，核對校驗和，只轉送最新的 GGA 或 RMC，每秒最多一筆。校驗通過仍要檢查定位狀態。</dd>
+            </dl>
+            <h3>先用兩台電腦，找出哪一段沒通</h3>
+            <ol>
+              <li>依課堂接線圖和助教指示操作。改線或跳線前兩端斷電。由助教確認天線、供電、頻率、功率和發射許可後才發射。配置 A 讀回兩端設定，核對分配的位址與頻道、相同空中速率、透明傳輸、關閉附加 RSSI。</li>
+              <li>配置 B 先不寫程式。兩端進正常模式，PuTTY 選各自的埠，9600、8N1、無流量控制。輪流打一行，請對方念出來。自己看到的回顯不能證明對方收到。</li>
+              <li>配置 C 才交給 Teensy。依講義斷電移除 J4 外接線束、裝回 J6/J7。先開地面 PuTTY Logging，再用課堂 Hello 序號程式每秒送一行，同時保存 USB 發送紀錄。重啟就另開一份檔案。</li>
+              <li>假設送出 1 到 5，收到 1、2、2、4、5，去重後只有四筆，缺號率為 (5 − 4) ÷ 5 = 20%。比較近距離、增加距離、安全遮蔽，每次只改一個條件。缺號也可能發生在緩衝區。</li>
+            </ol>
+            <h3>把固定數字換回自己的量測</h3>
+            <p>先跑課堂溫度程式。板上 U4 是 DS18B20，資料腳接 Pin 2，使用 OneWire 和 DallasTemperature。先在 USB 觀察溫度隨環境改變，再比對地面端同一序號。讀取失敗仍遞增序號，送 NA。轉換也花時間，不能把 delay(1000) 當成精確採樣時鐘。</p>
+            <p>確認發射條件後，從 IDE 函式庫管理員安裝 OneWire 和 DallasTemperature，再下載下方程式。開啟時若 IDE 要求建立同名資料夾，選擇同意。只接板上 U4，外部 J5 留空。上傳後會自動開始傳送。</p>
+            <div data-code="RadioTemperature"></div>
+            <p>同一次讀值寫兩次，只在最後增加一次序號。USB 留下文字供發送端電腦記錄，BINARY_MODE 只改變 Serial2。先在兩台電腦開啟紀錄再比較共同區間。USB 必須有電腦持續記錄，這支程式沒有寫入 SD 卡。飛行前另需完整保存原始資料。</p>
+            <p>地面端關閉 PuTTY，選「溫度文字」、9600，連接地面板。先存原始檔，比對序號和數值，再試二進位。保留課堂文字程式作為對照。</p>
+            <h3>收到一行，為什麼監控值還是空白？</h3>
+            <p>課堂的 <code>SECEP,1,TEMP,26.31</code> 和本站的 <code>SENSOR,1,TEMP,26.31</code> 都在第四欄放溫度。另一個例子 <code>$Temp,26.31</code> 在第二欄，沒有序號。本站「溫度文字」都能讀。原版 BalloonReceiver 請先用 PuTTY 檢查 $ 開頭、標頭、逗號與欄位順序，再關 PuTTY，照接收設定核對欄號、倍率和偏移。把 $Temp 改成 $Temperature，原設定就可能找不到它。</p>
+            <p>保留原始 Log、Monitor 截圖，另用有效定位驗證地圖和設定檔。本站通用地面站沒有代替這項地圖驗收。沒有採樣時間的文字也不能事後推算成精確時間。</p>
+            <h3>交給下一組，能不能重現？</h3>
+            <p>測試前記下板型、韌體版本、兩端設定、測試條件和預期結果。用參考溫度計對照，記錄實際誤差和是否達到你們訂的標準。未通過時保留原檔，寫下原因、修正和重測結果。不要只交成功的截圖。</p>
+            <p class="call">最後才算容量。9600、8N1 每個位元組占 10 位元，理論上限 960 B/s。若空中選 2.4 kbps，按課堂 60% 預算只有 180 B/s，兩者取小再留餘裕。第一行文字含換行共 21 B，單筆二進位 24 B，這一筆反而更長。把實測每秒筆數乘上實際長度，再決定要不要組批。</p>
             <a class="btn" href="#tutorial">下一步　拆開一個封包 →</a>
             <h2>想知道這些設計怎麼來的？</h2>
             <p>
@@ -184,6 +328,13 @@ SENSOR,3,TEMP,26.31</pre>
               <code>47 0A</code>。這兩個數字怎麼變回溫度？
             </p>
             <div data-film="binary"></div>
+            <p>
+              一格代表一個位元組，有 256 種組合。2631 = 10 × 256 +
+              71，所以高位是 10，低位是 71。十六進位用 A 表示十，71 = 4 × 16 +
+              7，寫作 47。先傳低位，再傳高位，所以看到
+              <code>47 0A</code>。這只是整包裡的兩格，試著點下面的第 20 和 21
+              格。
+            </p>
             <div class="panel">
               <h3>改一筆溫度試試</h3>
               <div class="actions">
@@ -241,6 +392,11 @@ else Telemetry.println(temperature, 2);</pre>
             <h2 id="rate">取樣快，送出也要一樣快嗎？</h2>
             <div data-film="batch"></div>
             <p>
+              畫面中的 2000 代表 20.00 °C。第一筆是 2000，下一筆是 2001，差值是
+              +1。再下一筆只送 +4，接收端要把它加到 2001 上得到 2005。第 0
+              秒已經有第一筆，所以第 4 秒就有五筆。
+            </p>
+            <p>
               動畫裡 5 筆逐筆發送共 120 B，共用標頭後只剩 42 B，批內差分再降到
               38 B。這是特定溫度資料的實驗結果。變化大的數據，差值不一定省空間。
             </p>
@@ -273,7 +429,7 @@ else Telemetry.println(temperature, 2);</pre>
             </p>
             <h2 id="real">從固定溫度換成真正的訊號</h2>
             <p>
-              如果手邊有一個接好且符合板子輸入規格的類比感測器，可用
+              板上 U4 是數位溫度計，不能用 A0 讀取。Teensy 4.1 的輸入請維持在 0–3.3 V。如果手邊有一個接好且符合板子輸入規格的類比感測器，可用
               <code>Signal</code> 讀 A0。此範例固定輸出二進位，通道 128、來源
               7，每秒 10 次。A0 沒有連接時數值可能漂動。原始 ADC
               計數需要感測器的校正公式才能換成物理單位。
@@ -440,6 +596,19 @@ SENSOR,44,TEMP,0.00</pre>
             </dl>
             <h2 id="trouble">故障排查</h2>
             <details open>
+              <summary>板子沒出現在清單，或筆數一直是零</summary>
+              <p>
+                先把 USB 拔掉再接回，確認 IDE
+                連接埠清單是否改變。如果完全沒變，用能傳檔的 USB
+                線直接接電腦，並確認開發板支援套件已安裝。IDE
+                有顯示但瀏覽器沒有，請確認是桌面瀏覽器，並從 HTTPS
+                網址單獨開啟地面站。
+              </p>
+              <p>
+                原始位元組是零時先查連線、重啟和上傳結果。位元組增加、通過校驗卻一直是零時，先檢查兩端格式。停止接收後保留原始檔，重新選擇格式再開檔，便能分辨是傳輸失敗還是解碼方式錯誤。
+              </p>
+            </details>
+            <details open>
               <summary>編譯時找不到 SateLink.h</summary>
               <p>
                 請使用首頁的 SateLink.zip 安裝。檢查 IDE 裡是否看得到
@@ -449,7 +618,7 @@ SENSOR,44,TEMP,0.00</pre>
             <details>
               <summary>看見亂碼，或有效封包一直是零</summary>
               <p>
-                先核對 115200 和 BINARY_MODE。文字選「溫度文字」，二進位選「SL
+                先核對 USB Type、連接埠和 BINARY_MODE。接收板則核對實際 UART 速率。文字選「溫度文字」，二進位選「SL
                 二進位」。二進位在一般文字監控視窗看起來像亂碼是正常的。檢查是否混入
                 Serial.println 的除錯訊息。
               </p>

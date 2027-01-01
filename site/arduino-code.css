@@ -1,0 +1,20 @@
+.cpp-comment {
+  color: #a9bdbc;
+  font-style: italic;
+}
+.cpp-directive,
+.cpp-keyword {
+  color: #e7b4ff;
+}
+.cpp-constant {
+  color: #ffbc87;
+}
+.cpp-literal {
+  color: #ffe39a;
+}
+.cpp-function {
+  color: #79eacb;
+}
+.cpp-object {
+  color: #8ad5ff;
+}

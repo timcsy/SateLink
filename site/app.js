@@ -2,14 +2,17 @@
 const $ = (id) => document.getElementById(id);
 const all = (selector) => [...document.querySelectorAll(selector)];
 const captions = {
+  connect: "從 Arduino 接到地面站",
   usb: "第一筆資料如何抵達電腦",
   binary: "溫度和位元組的雙向轉換",
   batch: "組批、等待與差分還原",
 };
 const narration = {
-  usb: "這塊板子每秒測量一次，溫度是 26.31 度。我們先給這筆數據一個編號，再寫上溫度的代號。最後填入溫度，換到下一行，電腦就能收到這筆數據。請看右邊的畫面，每收到一筆，編號就會加一。",
+  usb: "現在還沒接溫度計。溫度是 26.31 度。我們先給這筆數據一個編號，再寫上溫度的代號。最後填入溫度，換到下一行，電腦就能收到這筆數據。請看右邊的畫面，每收到一筆，編號就會加一。",
   binary:
-    "為了保留兩位小數，我們先把 26.31 乘以 100。2631 等於 10 乘以 256，再加 71。寫成十六進制，先傳左邊的 47，再傳右邊的 0A。電腦收到以後，把兩個數合起來，再除以 100。",
+    "先把 26.31 乘以 100，就可以保留兩位小數。一個格子只能放 0 到 255，放不下這麼大的數字。所以我們把它除以 256，得到 10，還剩 71。先把 71 寫在第一個格子，換個寫法就是 47。再把 10 放到第二個格子，畫面上就會顯示 0A。電腦把 10 乘以 256，加回 71，再除以 100。",
+  connect:
+    "先把程式傳到板子上，然後關掉剛才看溫度的視窗。打開地面站，目前畫面上的曲線來自內建的範例。選溫度文字，下面的小方框先留著。按下連接，選自己的板子。看到筆數增加，就代表收到資料了。先停止接收，保存原始檔案，這樣才能把連接交還給編輯器。把畫面上這個零改成一，再把程式傳到板子上。回到地面站，切換到另一個選項，再連一次。如果收到的筆數一直增加，溫度也跟剛才一樣，就成功了。",
   batch:
     "假設每秒測量一次，每次都得重複傳送相同的說明。現在我們等五筆一起傳，第一筆要等四秒鐘。第一個數保持原樣，後面只記跟前一個數相差多少。最後把這些差值依次加回去，就能還原全部的數字。",
 };
@@ -23,7 +26,9 @@ for (const el of all("[data-film]")) {
     src +
     '.png" src="' +
     src +
-    '.mp4"></video><button class="play" aria-label="播放中文配音動畫">▶　播放動畫</button></div><div class="caption"><span>動畫　/　中文旁白與字幕 · 20 秒</span><a download href="' +
+    '.mp4"></video><button class="play" aria-label="播放中文配音動畫">▶　播放動畫</button></div><div class="caption"><span>動畫　/　中文旁白與字幕 · ' +
+    ({ binary: 30, connect: 40 }[id] || 20) +
+    ' 秒</span><a download href="' +
     src +
     '.mp4">下載影片 ↓</a></div>';
   el.insertAdjacentHTML(
@@ -125,12 +130,15 @@ function sketch(el, name) {
   const pre = el.querySelector("pre"),
     mode = el.querySelector("select"),
     [copy, download] = el.querySelectorAll("button");
-  pre.textContent = original;
+  paintArduino(pre, original);
   if (mode)
     mode.onchange = () => {
-      pre.textContent = original.replace(
-        "#define BINARY_MODE 0",
-        "#define BINARY_MODE " + mode.value,
+      paintArduino(
+        pre,
+        original.replace(
+          "#define BINARY_MODE 0",
+          "#define BINARY_MODE " + mode.value,
+        ),
       );
     };
   copy.onclick = async () => {
@@ -280,3 +288,6 @@ function route() {
 }
 window.addEventListener("hashchange", route);
 route();
+
+for (const pre of all("article>pre"))
+  if (/Telemetry|#include/.test(pre.textContent)) paintArduino(pre);

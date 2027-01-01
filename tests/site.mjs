@@ -26,16 +26,48 @@ try {
       );
     }
     await visit("guide");
-    const basic = p.locator("#guide [data-code]");
+    const radio = p.locator('[data-code="RadioTemperature"]');
+    await radio.locator("select").selectOption("1");
+    assert.equal(await radio.locator("pre").textContent(),
+      fs.readFileSync("site/RadioTemperature/RadioTemperature.ino", "utf8")
+        .replace("#define BINARY_MODE 0", "#define BINARY_MODE 1"));
+    const basic = p.locator('[data-code="TelemetryBasic"]').first();
     await basic.locator("select").selectOption("1");
     assert.match(await basic.locator("pre").textContent(), /BINARY_MODE 1/);
+    assert((await basic.locator(".cpp-keyword").count()) > 0);
+    const expected = fs
+      .readFileSync(
+        "arduino/SateLink/examples/TelemetryBasic/TelemetryBasic.ino",
+        "utf8",
+      )
+      .replace("#define BINARY_MODE 0", "#define BINARY_MODE 1");
+    const [ino] = await Promise.all([
+      p.waitForEvent("download"),
+      basic.locator("button").last().click(),
+    ]);
+    assert.equal(fs.readFileSync(await ino.path(), "utf8"), expected);
+    await p.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (t) => {
+            window.copied = t;
+          },
+        },
+        configurable: true,
+      }),
+    );
+    await basic.locator("button").first().click();
+    assert.equal(await p.evaluate(() => window.copied), expected);
     if (process.env.CHROME) {
-      await p.locator("#guide .play").click();
+      await p.locator("#guide .play").first().click();
       await p.waitForFunction(
         () => document.querySelector("#guide video").currentTime > 0,
       );
       assert.equal(
-        await p.locator("#guide video").evaluate((v) => v.muted),
+        await p
+          .locator("#guide video")
+          .first()
+          .evaluate((v) => v.muted),
         false,
       );
     }
@@ -96,21 +128,30 @@ try {
       .locator("#name")
       .filter({ hasText: /temperature/ })
       .waitFor();
+    assert.match(await s.locator("#latest").innerText(), /-0.05 °C/);
     await visit("development");
     const d = p.frameLocator("#development iframe");
+    await d.locator("#empty button").click();
+    await d.locator("#source .cpp-keyword").first().waitFor();
+    await d.locator("#closeFile").click();
     await d.locator("#accept").click();
     await d.locator("#send").click();
     await d.locator("#skip").click();
     await d.locator("#round0").waitFor();
     await visit("guide");
     if (process.env.CHROME) {
-      for (const video of await p.locator("video").all()) {
+      const videos = await p.locator("video").all();
+      assert.equal(videos.length, 4);
+      for (const [i, video] of videos.entries()) {
         await video.evaluate(async (v) => {
           v.muted = true;
           await v.play();
           v.pause();
         });
-        assert.equal(await video.evaluate((v) => Math.round(v.duration)), 20);
+        assert.equal(
+          await video.evaluate((v) => Math.round(v.duration)),
+          [20, 40, 30, 20][i],
+        );
       }
     }
     assert.deepEqual(errors, []);

@@ -162,16 +162,36 @@
         padding: 7px 9px;
       }
     }
+    #sourceState {
+      padding: 12px 16px;
+      background: #e4f5ef;
+      border-radius: 10px;
+      color: #075749;
+      margin: 10px 0;
+    }
+    #latest {
+      font-size: 19px;
+      color: #00665c;
+      font-weight: 650;
+    }
+    #name {
+      overflow-wrap: anywhere;
+    }
   </style>
   <header>
     <strong>◒ &nbsp;SateLink <small> / 地面站</small></strong
     ><small>● 本機解碼　WebAssembly　0.18</small>
   </header>
   <h1 id="name">正在啟動</h1>
+  <div id="sourceState" role="status"></div>
   <nav>
     <select id="format" aria-label="接收格式">
       <option>SL 二進位</option>
       <option>溫度文字</option>
+    </select>
+    <select id="baud" aria-label="序列埠速率">
+      <option value="115200">115200 · USB 直連</option>
+      <option value="9600">9600 · 電台 UART</option>
     </select>
     <label>開啟紀錄<input type="file" hidden id="file" /></label
     ><button id="early">模擬 · 1 Hz</button
@@ -187,6 +207,7 @@
     >
   </p>
   <div id="status" role="status"></div>
+  <div id="latest"></div>
   <div id="stats"></div>
   <section hidden id="track">
     <h2>定位軌跡 · 北朝上</h2>
@@ -207,7 +228,7 @@
   </nav>
   <footer>
     資料只在本機處理。有效樣本以點顯示，缺口不補值。事件格代表該秒收到至少一筆有效樣本，不能用來判定完整率。<br />序列埠接收使用
-    115200 baud，請在支援 Web Serial 的桌面瀏覽器開啟。請先保存再切換紀錄。
+    Teensy USB 直連保留 115200，電台請依接收端 UART 設定選速率（8N1）。請在支援 Web Serial 的桌面瀏覽器開啟。請先保存再切換紀錄。
   </footer>
   <script type="module">
     const $ = (id) => document.getElementById(id),
@@ -240,10 +261,17 @@
     function option(node, title) {
       node.add(new Option(title, title));
     }
+    let lastFormatText = false,
+      source = "demo",
+      liveBytes = false;
     function render(data, title) {
       raw = data;
+      lastFormatText = text();
       $("name").textContent = title;
-      const res = decode(data, text() ? "text" : "binary");
+      // A serial chunk may stop in the middle of a valid number.
+      const complete =
+        liveBytes && text() ? data.subarray(0, data.lastIndexOf(10) + 1) : data;
+      const res = decode(complete, text() ? "text" : "binary");
       const {
         frames: n,
         skipped: skip,
@@ -264,6 +292,28 @@
         " 包　FEC 修復 " +
         fec +
         " 包";
+      const kind = text() ? "溫度文字" : "SL 二進位";
+      $("sourceState").textContent =
+        source === "demo"
+          ? "內建模擬 · 尚未連接板子。使用 TelemetryBasic 時，先選「溫度文字」，再按「連接序列埠」。"
+          : source === "ready"
+            ? "尚未連接 · " +
+              kind +
+              "。請先關閉 Arduino IDE 序列監控視窗，再選擇自己的板子。"
+            : (source === "file"
+                ? "本機檔案"
+                : recording
+                  ? "正在接收 · " + $("baud").value + " baud"
+                  : "已停止接收 · 可重新上傳程式") +
+              " ／ " +
+              kind +
+              (!n && data.length
+                ? recording && data.length < 24
+                  ? " · 等待完整資料"
+                  : " · 未讀到完整資料。請核對 BINARY_MODE 與接收格式。"
+                : "");
+      $("raw").disabled = !data.length;
+      $("save").disabled = !n;
       const prev = $("series").value,
         axis = $("axis").selectedIndex;
       groups = new Map();
@@ -306,7 +356,8 @@
       for (const [id, ms, type] of events) {
         const h = document.createElement("h2");
         h.textContent =
-          "事件 " + type +
+          "事件 " +
+          type +
           " · 任務 " +
           id +
           "　" +
@@ -492,6 +543,17 @@
       ctx.scale(2, 2);
       const g = groups.get($("series").value) || [],
         j = $("axis").selectedIndex;
+      const latest = g.at(-1);
+      $("latest").textContent =
+        latest?.k === 35
+          ? "最新溫度　" +
+            (latest.valid && latest.v.length
+              ? (latest.v[0] / 100).toFixed(2) +
+                " °C　（原始整數 " +
+                latest.v[0] +
+                " ÷ 100）"
+              : "NA　讀取失敗，不當作零度")
+          : "";
       const a = g.filter(
         (r) =>
           r.valid &&
@@ -504,7 +566,9 @@
         " / " +
         g.length +
         " 筆 · " +
-        (text() ? "依輸入順序，文字未提供採樣時間" : "橫軸為相對首筆採樣秒數");
+        (lastFormatText
+          ? "依輸入順序，文字未提供採樣時間"
+          : "橫軸為相對首筆採樣秒數");
       if (!a.length) {
         ctx.fillText("沒有有效樣本，請確認接收格式。", 12, 45);
         return;
@@ -531,7 +595,7 @@
       }
       ctx.fillText("0", pad, 235);
       ctx.textAlign = "right";
-      ctx.fillText(text() ? end : end / 1000 + " s", w - 6, 235);
+      ctx.fillText(lastFormatText ? end : end / 1000 + " s", w - 6, 235);
       ctx.fillStyle = "#007669";
       for (const r of a)
         ctx.fillRect(
@@ -549,10 +613,26 @@
       ["late", "@LATE@", 10],
     ])
       $(id).onclick = () => {
+        source = "demo";
+        liveBytes = false;
         $("format").selectedIndex = 0;
         render(bytes(s), "振動測試 / " + t + " Hz");
       };
-    $("format").onchange = () => render(raw, $("name").textContent);
+    $("format").onchange = () => {
+      if (source === "demo" || source === "ready") {
+        source = "ready";
+        render(new Uint8Array(), "準備接收");
+        return;
+      }
+      if (source === "serial") {
+        $("sourceState").textContent =
+          "已停止接收 · 下次連線使用「" +
+          (text() ? "溫度文字" : "SL 二進位") +
+          "」。下方保留上一次的紀錄，連線前請先存檔。";
+        return;
+      }
+      render(raw, $("name").textContent);
+    };
     const limit = 8 * 1024 * 1024;
     $("file").onchange = async (e) => {
       const f = e.target.files[0];
@@ -560,7 +640,11 @@
       e.target.value = "";
       if (f.size > limit)
         return alert("離線頁面單檔上限 8 MiB，大檔請用命令列版。");
-      render(new Uint8Array(await f.arrayBuffer()), f.name);
+      const data = new Uint8Array(await f.arrayBuffer());
+      if (recording) return;
+      source = "file";
+      liveBytes = false;
+      render(data, f.name);
     };
     function save(name, data) {
       const a = document.createElement("a");
@@ -571,9 +655,11 @@
     }
     $("save").onclick = () => save("samples.csv", csv);
     $("summary").onclick = () => save("outline.csv", outline);
-    $("raw").onclick = () => save("capture.bin", raw);
+    $("raw").onclick = () =>
+      save(lastFormatText ? "capture.txt" : "capture.bin", raw);
     $("serial").onclick = async () => {
       if (recording) {
+        $("serial").disabled = true;
         await reader?.cancel();
         return;
       }
@@ -586,16 +672,21 @@
         startTime,
         lastSend,
         port,
-        last = 0,
+        refresh,
         used = 0,
         error = "",
         buf = new Uint8Array(limit),
         started = false;
-      const update = () => render(buf.slice(0, used), "序列埠　/　115200");
+      const baudRate = Number($("baud").value);
+      $("baud").disabled = true;
+      const update = () => render(buf.slice(0, used), "序列埠　/　" + baudRate);
+      $("serial").disabled = true;
       try {
         port = await navigator.serial.requestPort();
-        await port.open({ baudRate: 115200 });
+        await port.open({ baudRate });
         reader = port.readable.getReader();
+        source = "serial";
+        liveBytes = true;
         recording = started = true;
         $("reportLink").disabled = true;
         if (!text() && $("reportLink").checked) {
@@ -627,6 +718,7 @@
         }
         for (const id of ["early", "late", "file", "format"])
           $(id).disabled = true;
+        $("serial").disabled = false;
         $("serial").textContent = "停止接收";
         update();
         while (true) {
@@ -639,14 +731,21 @@
           if (link) pending.push(value);
           buf.set(value, used);
           used += value.length;
-          if (Date.now() - last > 1200) {
-            update();
-            last = Date.now();
-          }
+          if (!refresh)
+            refresh = setTimeout(() => {
+              refresh = null;
+              update();
+            }, 250);
         }
       } catch (e) {
-        error = e.message;
+        error =
+          e.name === "NotFoundError"
+            ? "尚未選擇序列埠。請再按「連接序列埠」並選擇自己的板子。"
+            : "未能連線或連線中斷。請關閉其他序列監控視窗，確認 USB 線與板子後重試。" +
+              e.message;
       } finally {
+        clearTimeout(refresh);
+        $("serial").disabled = true;
         clearInterval(tick);
         await lastSend?.catch(() => {});
         writer?.releaseLock();
@@ -657,6 +756,8 @@
         await port?.close().catch(() => {});
         recording = false;
         if (started) update();
+        $("baud").disabled = false;
+        $("serial").disabled = false;
         $("serial").textContent = "連接序列埠";
         for (const id of ["early", "late", "file", "format"])
           $(id).disabled = false;
