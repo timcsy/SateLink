@@ -1,6 +1,6 @@
 # SateLink 0.18
 
-[線上開啟 SateLink 開發工作區](https://timcsy.github.io/SateLink/) · [離線版](knowledge/lab.html) 可下載後直接用瀏覽器開啟。按 Tab 採納提問，按 Enter 送出。
+[中文入門指南](https://timcsy.github.io/SateLink/) · [實作教學](https://timcsy.github.io/SateLink/#tutorial) · [規格參考](https://timcsy.github.io/SateLink/#reference) · [地面站](https://timcsy.github.io/SateLink/#station) · [開發體驗](https://timcsy.github.io/SateLink/#development) · [離線版](knowledge/lab.html) 可下載後直接用瀏覽器開啟。按 Tab 採納提問，按 Enter 送出。
 [版本與提交對照](knowledge/revisions.md)
 
 獨立的 SL v1 遙測工具。Arduino 負責編碼，Rust 解碼器可編譯成命令列或 WebAssembly。應用程式自行管理任務設定、教材、底圖、資料集與整合測試。核心不讀取其他儲存庫。
@@ -34,3 +34,8 @@ tools/boards.sh
 ## 重跑歷代實驗
 
 執行 `tools/research.sh` 重建通用資料、測試 Rust / WASM 與 Arduino 模擬。執行 `node tests/research/compare.mjs` 逐欄比對封存基準。兩行都加 `--host` 即可略過 AVR。[操作說明](knowledge/replay/method.md) · [本次結果與歷史差異](knowledge/replay/README.md)
+
+
+## 中文教學網站
+
+執行 `tools/site.sh` 建置 `dist/web`。函式庫、12 份草稿、WASM 地面站與開發回放都取自同一份原始碼。動畫影片是預先製作的靜態檔案，建置不需要語音服務。用 HTTP 伺服器提供這個目錄後，設定 `SITE_URL` 為網址，執行 `node tests/site.mjs`。瀏覽器序列埠需要安全來源與使用者授權。

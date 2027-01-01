@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SateLink · Arduino 遙測指南</title>
+    <meta
+      name="description"
+      content="從 Arduino 第一筆溫度，到 SL v1 封包與地面站。中文動畫、可執行範例、協定規格與開發回放。"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="examples.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <a class="brand" href="#guide"
+          ><svg viewBox="0 0 40 40" width="34" aria-hidden="true">
+            <rect width="40" height="40" rx="12" fill="#0b3540" />
+            <path
+              d="M5 23h7l5-13 6 20 5-13 3 6h4"
+              fill="none"
+              stroke="#80f6cd"
+              stroke-width="3"
+              stroke-linejoin="round"
+            /></svg
+          >SateLink</a
+        >
+        <nav aria-label="主選單">
+          <a href="#guide">入門指南</a><a href="#tutorial">實作教學</a
+          ><a href="#reference">規格參考</a><a href="#station">地面站</a
+          ><a href="#development">開發體驗</a>
+        </nav>
+        <a class="repo" href="https://github.com/timcsy/SateLink">GitHub ↗</a>
+      </div>
+    </header>
+    <main>
+      <section id="guide">
+        <div class="hero">
+          <div class="wrap split">
+            <div>
+              <div class="eyebrow">ARDUINO　／　SateLink 0.18.0</div>
+              <h1>從第一筆溫度，<br />到自己的地面站。</h1>
+              <p class="intro">
+                用熟悉的
+                <code>print()</code>
+                寫出一行資料。先看懂文字，再改一個開關，把同一筆量測送成二進位封包。
+              </p>
+              <div class="actions">
+                <a class="btn" href="SateLink.zip" download
+                  >↓　下載 Arduino 函式庫</a
+                ><a class="btn light" href="#tutorial/demo"
+                  >沒有板子？先模擬 →</a
+                >
+              </div>
+            </div>
+            <div data-film="usb"></div>
+          </div>
+        </div>
+        <div class="wrap layout">
+          <aside>
+            <div>入門指南</div>
+            <a href="#guide/install">01　安裝函式庫</a
+            ><a href="#guide/upload">02　上傳第一支程式</a
+            ><a href="#guide/read">03　看懂第一行資料</a
+            ><a href="#guide/connect">04　接上地面站</a
+            ><a href="#reference/trouble">遇到問題</a>
+          </aside>
+          <article>
+            <h2 id="install">01　安裝函式庫</h2>
+            <p>
+              準備一塊 Arduino Uno R3、能傳資料的 USB 線，以及裝好 Arduino IDE
+              的電腦。第一個範例固定送出 26.31 °C，不需要外接感測器、電台或 SD
+              卡。
+            </p>
+            <ol>
+              <li>
+                下載上方的
+                <a href="SateLink.zip" download>SateLink.zip</a>，保留 ZIP
+                格式。請不要選整個 GitHub 專案的原始碼壓縮檔。
+              </li>
+              <li>
+                在 Arduino IDE 中選「草稿碼 → 匯入程式庫 → 加入 .ZIP
+                程式庫…」（Sketch → Include Library → Add .ZIP
+                Library…），選取剛才的檔案。
+              </li>
+              <li>
+                從「檔案 → 範例 → SateLink →
+                TelemetryBasic」開啟。找不到時，重開 IDE 並檢查安裝訊息。
+              </li>
+            </ol>
+            <h2 id="upload">02　上傳第一支程式</h2>
+            <p>
+              接上 USB，在 IDE 選擇
+              <b>Arduino Uno</b> 和插入後出現的序列埠。確認
+              <code>BINARY_MODE</code> 是 <code>0</code>，按 ✓ 驗證，再按 →
+              上傳。也可以將下面整段複製到空白草稿。
+            </p>
+            <div data-code="TelemetryBasic"></div>
+            <p class="call">
+              切換上方的模式只會改這份程式碼。每次修改後，都要把新程式上傳到板子，並在接收端另選相同格式。
+            </p>
+            <h2 id="read">03　看懂第一行資料</h2>
+            <p>
+              打開 IDE 的「序列監控視窗」，速率選
+              <b>115200 baud</b
+              >。文字模式下大約每秒多一行。連線時板子可能重新啟動，第一眼看到的序號不一定是
+              1。
+            </p>
+            <pre>
+SENSOR,1,TEMP,26.31
+SENSOR,2,TEMP,26.31
+SENSOR,3,TEMP,26.31</pre>
+            <dl>
+              <dt>SENSOR,</dt>
+              <dd>固定標頭。逗號也是格式的一部分。</dd>
+              <dt>1 → 2 → 3</dt>
+              <dd>
+                <code>seq++</code>
+                先送出本次序號，再把變數加一。漏號值得查，光看漏號無法確定原因。
+              </dd>
+              <dt>,TEMP,</dt>
+              <dd>
+                約定這一欄是攝氏溫度。直接換成其他字串，二進位編碼器就認不出來。
+              </dd>
+              <dt>26.31</dt>
+              <dd>
+                <code>println(temperature, 2)</code>
+                保留兩位小數並結束這筆資料。試著把常數改成
+                <code>-0.05f</code>，重新上傳。
+              </dd>
+            </dl>
+            <h2 id="connect">04　接上地面站</h2>
+            <ol>
+              <li>
+                先關閉 IDE 的序列監控視窗和序列繪圖家，讓瀏覽器能獨占序列埠。
+              </li>
+              <li>
+                用支援 Web Serial 的桌面版 Chrome 或 Edge 開啟<a href="#station"
+                  >地面站</a
+                >。格式選「溫度文字」，先不要勾回報，按「連接序列埠」，只選自己的板子。
+              </li>
+              <li>
+                確認有效行數增加，保存原始檔，再按「停止接收」。把程式中的
+                <code>#define BINARY_MODE 0</code> 改為
+                <code>1</code>，重新上傳。
+              </li>
+              <li>
+                切換地面站到「SL
+                二進位」，重新連線。確認「通過校驗封包」增加，溫度仍是同一個值。接收文字時沒有板上的採樣時間，二進位則有。
+              </li>
+            </ol>
+            <p class="call">
+              序列埠不支援或沒有板子時，到實作教學下載一個封包，再在地面站按「開啟紀錄」。也可以直接比較內建的
+              1 Hz 和 10 Hz 模擬資料。
+            </p>
+            <a class="btn" href="#tutorial">下一步　拆開一個封包 →</a>
+            <h2>想知道這些設計怎麼來的？</h2>
+            <p>
+              進入<a href="#development">開發體驗</a
+              >，從一支只會印溫度的程式開始，跟著 33
+              輪模擬對話試做、改版、比較實驗數據。按 Tab 採納提示、Enter
+              送出。手機可直接點「採納提示」。進度保存在這個瀏覽器。
+            </p>
+          </article>
+        </div>
+      </section>
+      <section id="tutorial" hidden>
+        <div class="wrap layout">
+          <aside>
+            <div>實作教學</div>
+            <a href="#tutorial/demo">文字與二進位</a
+            ><a href="#tutorial/missing">零度和缺值</a
+            ><a href="#tutorial/rate">取樣和組批</a
+            ><a href="#tutorial/real">接入真正的訊號</a
+            ><a href="#tutorial/examples">完整範例庫</a>
+          </aside>
+          <article>
+            <div class="eyebrow">實作教學　／　可離線計算</div>
+            <h1 id="demo">一筆資料，兩種表示</h1>
+            <p>
+              先想像你在接收端。畫面上讀到 26.31，但線上收到的是
+              <code>47 0A</code>。這兩個數字怎麼變回溫度？
+            </p>
+            <div data-film="binary"></div>
+            <div class="panel">
+              <h3>改一筆溫度試試</h3>
+              <div class="actions">
+                <label
+                  >溫度（°C）
+                  <input
+                    id="temp"
+                    inputmode="decimal"
+                    value="26.31"
+                    size="9" /></label
+                ><button data-temp="-0.05">−0.05</button
+                ><button data-temp="0">零度</button
+                ><button data-temp="NA">讀取失敗</button
+                ><button data-temp="26.31">重設</button>
+              </div>
+              <p id="message" role="status"></p>
+              <pre id="ascii"></pre>
+              <div id="bytes" aria-label="SL v1 的 24 個位元組"></div>
+              <p id="math"></p>
+              <small
+                >示例固定使用工作階段 1、序號 42、時間 1000 ms、感測器
+                18。點選任一位元組可查欄位。</small
+              >
+              <p id="field"></p>
+              <div class="actions">
+                <button class="btn" id="bin">↓ 二進位檔</button
+                ><button id="txt">↓ 文字檔</button
+                ><a href="#station">開啟地面站 →</a>
+              </div>
+            </div>
+            <p>
+              用地面站分別開兩份檔案。先選對應格式，再按「開啟紀錄」。文字檔直接存字元，二進位檔另帶時間、編號與檢查碼。這一筆二進位固定
+              24 B，未必比一行文字短。節省頻寬的關鍵常在於把多筆放進同一包。
+            </p>
+            <h2 id="missing">怎麼分辨零度和讀取失敗？</h2>
+            <p>
+              分別按上面的「零度」和「讀取失敗」。兩者的溫度欄都是
+              <code>00 00</code>，但位移 4 的旗標從 <code>01</code> 變成
+              <code>04</code>。接收端要先看旗標，算平均時排除無效值。
+            </p>
+            <p>
+              在入門範例中，用這段取代原本的
+              <code>Telemetry.println(temperature, 2);</code>。前面已經執行
+              <code>seq++</code>，所以此處的
+              <code>seq == 3</code> 對應剛送出的第 2 筆。
+            </p>
+            <pre>
+if (seq == 3) Telemetry.println("NA");
+else Telemetry.println(temperature, 2);</pre>
+            <p>
+              重新上傳文字版，第二行會變成
+              <code>SENSOR,2,TEMP,NA</code
+              >。實際接感測器時，改用它回傳的成功狀態判斷。
+            </p>
+            <h2 id="rate">取樣快，送出也要一樣快嗎？</h2>
+            <div data-film="batch"></div>
+            <p>
+              動畫裡 5 筆逐筆發送共 120 B，共用標頭後只剩 42 B，批內差分再降到
+              38 B。這是特定溫度資料的實驗結果。變化大的數據，差值不一定省空間。
+            </p>
+            <div class="panel">
+              <h3>算一算第一筆要等多久</h3>
+              <label
+                >入批頻率 <output id="hzVal"></output
+                ><input type="range" min="1" max="50" id="hz" value="1"
+              /></label>
+              <label
+                >每批上限 <output id="nVal"></output
+                ><input type="range" min="1" max="32" id="n" value="5"
+              /></label>
+              <p id="wait" role="status"></p>
+              <small
+                >假設等間距取樣、沒有掉包。這裡只計算組批等待，不含排隊、傳輸與接收時間。</small
+              >
+            </div>
+            <p>
+              下面的 <code>TelemetryBatch</code> 每 50 ms 模擬讀一次（20
+              Hz），最多每秒選 10 筆送出。二進位版每 5 筆或達到預設 500 ms
+              等待上限就嘗試送出。正常等滿約 400
+              ms。序號在選樣前就已經增加，因此跳號也可能來自限頻。
+            </p>
+            <div data-code="TelemetryBatch"></div>
+            <p>
+              <code>poll()</code>
+              要放在主迴圈，不要只在有新值時呼叫。假如讀到第三筆後感測器停了，仍然要有機會送出剩下的資料。中途結束時用
+              <code>flush()</code>，並檢查回傳值。
+            </p>
+            <h2 id="real">從固定溫度換成真正的訊號</h2>
+            <p>
+              如果手邊有一個接好且符合板子輸入規格的類比感測器，可用
+              <code>Signal</code> 讀 A0。此範例固定輸出二進位，通道 128、來源
+              7，每秒 10 次。A0 沒有連接時數值可能漂動。原始 ADC
+              計數需要感測器的校正公式才能換成物理單位。
+            </p>
+            <div data-code="Signal"></div>
+            <p class="call">
+              要完整保存科學資料，請在讀取後、限頻或壓縮前，另存原始讀值、時間、來源與有效狀態。這些
+              USB 範例不會自動替你寫 SD 卡。
+            </p>
+            <h2 id="examples">完整範例庫</h2>
+            <p>
+              這些程式直接來自下載的函式庫。先編譯原版，再一次只改一件事。進階範例的接線、儲存裝置和設定請以程式開頭為準。
+            </p>
+            <label
+              >選擇草稿
+              <select id="example"></select
+            ></label>
+            <p id="purpose"></p>
+            <div id="library"></div>
+            <a href="#reference" class="btn">查閱介面和封包規格 →</a>
+          </article>
+        </div>
+      </section>
+      <section id="reference" hidden>
+        <div class="wrap layout">
+          <aside>
+            <div>規格參考</div>
+            <a href="#reference/api">Telemetry 介面</a
+            ><a href="#reference/format">文字格式</a
+            ><a href="#reference/wire">SL v1 封包</a
+            ><a href="#reference/compression">壓縮模式</a
+            ><a href="#reference/trouble">故障排查</a>
+          </aside>
+          <article>
+            <div class="eyebrow">Arduino　／　0.18.0</div>
+            <h1 id="api">Telemetry 介面</h1>
+            <p>
+              在草稿開頭引入
+              <code>#include &lt;SateLink.h&gt;</code>。以下方法都由
+              <code>Telemetry.</code> 呼叫。先在 <code>setup()</code> 設定，再於
+              <code>loop()</code> 送資料。會回傳布林值的設定方法若傳回
+              <code>false</code>，請先排除錯誤。
+            </p>
+            <dl class="api">
+              <dt>begin(Serial, binary)</dt>
+              <dd>
+                綁定輸出。先執行 <code>Serial.begin(115200)</code>。傳入 false
+                送文字、true 送二進位。其餘參數依序為格式、溫度感測器
+                ID（18–20）、工作階段與起始序號。預設使用有序號的溫度格式、18、1、1。
+              </dd>
+              <dt>print() / println()</dt>
+              <dd>
+                依序送出標頭、整數序號、欄位名稱、讀值。結尾使用
+                <code>println(value, 2)</code> 或
+                <code>println("NA")</code
+                >。二進位只接受約定的欄位組合。請檢查回傳值，或用 errors()
+                監測錯誤。
+              </dd>
+              <dt>printf(format, seq, value)</dt>
+              <dd>
+                預設格式須完全符合
+                <code>"SENSOR,%lu,TEMP,%.2f"</code
+                >。一次送一筆，不需手動加換行。另一種無序號格式接受
+                <code>"$Temp,%.2f"</code> 和單一數值。
+              </dd>
+              <dt>setSampleRate(hz)</dt>
+              <dd>
+                0 關閉限頻，1–1000
+                限制送出頻率。它只從你提供的讀數中選取，無法自行提高感測器的取樣率。
+              </dd>
+              <dt>setCompression(mode, maxWaitMs)</dt>
+              <dd>
+                在 begin 後、第一筆資料前呼叫。預設等待 500 ms。非 OFF
+                的模式只供二進位使用。啟用後使用批次自己的封包序號。
+              </dd>
+              <dt>setKeyframeInterval(n)</dt>
+              <dd>
+                每批最多 1–32 筆，預設
+                5。新批次從完整值重新開始。更改前會嘗試送完上一批。
+              </dd>
+              <dt>poll() / flush()</dt>
+              <dd>
+                前者檢查是否到期，後者主動送出尾批。兩者都要檢查是否成功。結束一行後再呼叫
+                flush()。
+              </dd>
+              <dt>status() / errors()</dt>
+              <dd>
+                前者讀取狀態，後者讀取累計錯誤數。Pending 等待完整資料，Buffered
+                暫存中，Skipped 因限頻略過，Sent
+                表示已寫入輸出端，不能證明地面站收到了。BadLine
+                是格式或數值錯誤，ShortWrite 表示輸出未寫完。
+              </dd>
+              <dt>setDebug(port)</dt>
+              <dd>
+                指定另一個可寫的輸出埠，不能和資料埠相同。用
+                <code>disableDebug()</code> 關閉，以
+                <code>debugErrors()</code> 查錯。請勿把除錯文字混入二進位串流。
+              </dd>
+            </dl>
+            <h2 id="format">文字格式</h2>
+            <pre>
+SENSOR,42,TEMP,26.31
+SENSOR,43,TEMP,NA
+SENSOR,44,TEMP,0.00</pre>
+            <p>
+              每筆一行，序號為 32
+              位元無號整數，溫度以攝氏表示。預設標頭含尾端逗號。若要改為
+              PROBE，在引入函式庫前先定義標頭，並同步修改 print 內的字串。
+            </p>
+            <pre>
+#define SATELINK_PREFIX "PROBE,"
+#include &lt;SateLink.h&gt;
+// 原本的 Telemetry.print("SENSOR,");
+// 改成 Telemetry.print("PROBE,");</pre>
+            <p>
+              另一種簡易溫度格式是 <code>$Temp,26.31</code>。使用
+              <code
+                >Telemetry.begin(Serial, true, SateLink::PlainTemperature)</code
+              >
+              選擇這個輸入格式並輸出二進位。自訂任意欄位請另訂結構，可從 Signal
+              或 MultiSensor 範例開始。
+            </p>
+            <h2 id="wire">SL v1 單筆溫度封包</h2>
+            <p>
+              以下只適用於類型 35（0x23），固定 24 個位元組。從 0
+              開始計算位移，多位元組數值採小端序，低位先送。批次、其他感測器和修復資料各有自己的內容格式。
+            </p>
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>位移</th>
+                    <th>欄位</th>
+                    <th>內容與單位</th>
+                  </tr>
+                </thead>
+                <tbody id="fields"></tbody>
+              </table>
+            </div>
+            <p>
+              溫度以有號 16 位元儲存，可表示 −327.68 至 327.67
+              °C。這裡的無損指已轉成百分之一度的整數能還原。原始量測若有更多小數位，請另外保存。
+            </p>
+            <p>
+              <a href="#tutorial/demo">逐位元組檢視封包 →</a>　<a
+                href="https://github.com/timcsy/SateLink/blob/main/arduino/SateLink/src/SateLinkText.h"
+                >查看實作 ↗</a
+              >
+            </p>
+            <h2 id="compression">壓縮模式</h2>
+            <dl>
+              <dt>OFF</dt>
+              <dd>使用 SateLink::OFF。Telemetry 預設逐筆輸出，不等待組批。</dd>
+              <dt>DELTA</dt>
+              <dd>每批先送起始值，再表示相鄰的變化量。下一批可獨立解碼。</dd>
+              <dt>PACKED_DELTA</dt>
+              <dd>把差值用適當的位元寬度打包，減少空間浪費。</dd>
+              <dt>DELTA_OF_DELTA</dt>
+              <dd>記錄差值的變化。等速上升時可能很小，振動時反而可能變大。</dd>
+              <dt>AUTO</dt>
+              <dd>
+                讓編碼器自動比較表示方式。用相同輸入量測傳輸長度、運算成本及延遲，再決定是否使用。
+              </dd>
+            </dl>
+            <h2 id="trouble">故障排查</h2>
+            <details open>
+              <summary>編譯時找不到 SateLink.h</summary>
+              <p>
+                請使用首頁的 SateLink.zip 安裝。檢查 IDE 裡是否看得到
+                TelemetryBasic。多份舊版並存時，查看編譯訊息實際選用了哪個資料夾。
+              </p>
+            </details>
+            <details>
+              <summary>看見亂碼，或有效封包一直是零</summary>
+              <p>
+                先核對 115200 和 BINARY_MODE。文字選「溫度文字」，二進位選「SL
+                二進位」。二進位在一般文字監控視窗看起來像亂碼是正常的。檢查是否混入
+                Serial.println 的除錯訊息。
+              </p>
+            </details>
+            <details>
+              <summary>連不到板子，或程式無法上傳</summary>
+              <p>
+                關閉其他佔用序列埠的視窗，停止地面站接收，再試一次。檢查板型、連接埠和
+                USB 線。若瀏覽器不支援 Web Serial，可匯入檔案驗證。
+              </p>
+            </details>
+            <details>
+              <summary>開啟組批後，最後幾筆消失</summary>
+              <p>
+                檢查 poll() 是否持續執行，停止量測前有沒有 flush()。檢查
+                Buffered、Skipped、ShortWrite，分別代表等待、略過或寫入不完整。
+              </p>
+            </details>
+            <details>
+              <summary>內建 LED 亮起或看到 BadLine</summary>
+              <p>
+                還原 TelemetryBasic
+                的四行輸出，檢查標頭與逗號、整數序號、TEMP、兩位小數與數值範圍。無效讀值請明確送
+                NA。
+              </p>
+            </details>
+            <p>
+              <a href="https://github.com/timcsy/SateLink/tree/main/knowledge"
+                >開發紀錄與實驗原始資料 ↗</a
+              >
+            </p>
+          </article>
+        </div>
+      </section>
+      <section id="station" hidden>
+        <iframe
+          title="SateLink 地面站"
+          allow="serial"
+          data-src="station.html"
+        ></iframe>
+      </section>
+      <section id="development" hidden>
+        <iframe title="SateLink 開發體驗" data-src="development.html"></iframe>
+      </section>
+    </main>
+  </body>
+</html>

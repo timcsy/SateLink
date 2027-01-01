@@ -1,8 +1,15 @@
-name: Publish development replay
+name: Publish SateLink site
 on:
   push:
     branches: [main]
     paths:
+      - site/**
+      - tools/site.sh
+      - tools/build.sh
+      - tools/pack.mjs
+      - arduino/SateLink/**
+      - station/**
+      - tests/site.mjs
       - knowledge/lab.html
       - knowledge/replay/runs.csv
       - tests/lab-evidence.mjs
@@ -31,10 +38,19 @@ jobs:
         with:
           node-version: 22
       - run: node tests/lab-evidence.mjs
-      - run: mkdir public && cp knowledge/lab.html public/index.html
+      - run: rustup target add wasm32-unknown-unknown
+      - run: tools/site.sh
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Verify site and station integration
+        run: |
+          python3 -m http.server 8613 --bind 127.0.0.1 --directory dist/web &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8613/ -o /dev/null
+          SITE_URL=http://127.0.0.1:8613/ node tests/site.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: public
+          path: dist/web
       - id: deployment
         uses: actions/deploy-pages@v4
