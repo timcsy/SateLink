@@ -122,7 +122,7 @@ template<uint8_t Slots,uint16_t MaxBytes> class Downlink {
     memcpy(s.b,p,n); s.at=last_; s.len=n; s.channel=c; s.rank=rank;
     return n;
   }
-  template<class Port> bool send(Port &radio) {
+  template<class Port> bool send(Port &radio,uint16_t capacity=65535) {
     if(!used_) return false;
     uint8_t best=0;
     if(adaptive) {
@@ -136,7 +136,7 @@ template<uint8_t Slots,uint16_t MaxBytes> class Downlink {
       }
     }
     Slot &s=slots_[order_[best]];
-    if(credit_<s.len*1000UL) return false;
+    if(s.len>capacity || credit_<s.len*1000UL) return false;
     credit_-=s.len*1000UL;
     SateLinkText::detail::put(s.b+9,seq_++,4);
     SateLinkText::detail::seal(s.b,s.len-2);
