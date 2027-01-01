@@ -155,7 +155,7 @@ impl Feedback {
             self.total = 0
         }
         self.total += f.raw.len() as u64;
-        if matches!(f.k, 240 | 241) {
+        if matches!(f.k, 240..=243) {
             return;
         }
         let k = (f.id, f.seq);

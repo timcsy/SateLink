@@ -175,7 +175,7 @@ class Channel {
     return result(failed_ ? BadLine:formats_->send(*out_,flight_,millis()));
   }
   bool startCustom(const char *s) {
-    if (!beginLine()) return false;
+    if ((drain_ && !drain_(*this,true)) || !beginLine()) return false;
     custom_=true;
     if (binary_) {
       static AutoSchema storage;
@@ -237,8 +237,14 @@ class Channel {
     if (mode==AUTO) queue_->batch.setPacking(Packing::Auto);
     return true;
   }
-  bool poll() { return !drain_ || drain_(*this,false); }
-  bool flush() { return !open_ && (!drain_ || drain_(*this,true)); }
+  bool drainCustom(bool force) {
+    if (!formats_ || !formats_->pending()) return true;
+    if (!formats_->drain(*out_,flight_,force)) return result(ShortWrite);
+    if (!formats_->pending()) last_=Sent;
+    return true;
+  }
+  bool poll() { return drainCustom(false) && (!drain_ || drain_(*this,false)); }
+  bool flush() { return !open_ && drainCustom(true) && (!drain_ || drain_(*this,true)); }
   Status status() const { return open_?Pending:last_; }
   uint32_t errors() const { return errors_; }
   uint32_t debugErrors() const { return debugErrors_; }
@@ -247,6 +253,7 @@ class Channel {
     if (custom_) { if (!s) { failed_=true; return false; } return customField(s); }
     if (!open_ && s && s[0]=='$' && s[1] && strcmp(s,"$Temp,") && strcmp(s,SATELINK_PREFIX))
       return startCustom(s);
+    if (!open_ && !drainCustom(true)) return false;
     return s && field(s);
   }
   bool print(char v) { return custom_ ? customField(v):field(int(v)); }
@@ -272,7 +279,7 @@ class Channel {
   bool println() { return custom_ && finishCustom(); }
   bool println(const char *s) {
     if (custom_) { print(s); return finishCustom(); }
-    if (!s) return false;
+    if (!s || (!open_ && !drainCustom(true))) return false;
     if (plain_) {
       open_=false;
       codec_.println(s);

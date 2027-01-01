@@ -160,7 +160,8 @@ try {
   // Join one packet late. Feed a partial format frame across two refreshes.
   const bin = fs.readFileSync("dist/custom.bin");
   const size = 21 + bin.readUInt16LE(17);
-  const end = size + 16 * (21 + bin.readUInt16LE(size + 17));
+  let end = size;
+  while (bin[end + 3] !== 240) end += 21 + bin.readUInt16LE(end + 17);
   for (const reject of [false, true]) {
     await s.evaluate((v) => (window.rejectWrite = v), reject);
     await s.check("#reportLink");

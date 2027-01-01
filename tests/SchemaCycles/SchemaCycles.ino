@@ -22,6 +22,7 @@ void measure(bool binary) {
     Telemetry.print(",");
     Telemetry.println(65.42f,2);
   }
+  Telemetry.flush();
   uint32_t cycles=ARM_DWT_CYCCNT-start;
   Serial.printf("binary=%d cycles/line=%.2f bytes/line=%.2f errors=%lu\r\n",
     binary,cycles/10000.,sink.bytes/10000.,(unsigned long)Telemetry.errors());

@@ -1,5 +1,5 @@
 #pragma once
-#include "SateLinkText.h"
+#include "SchemaBatch.h"
 
 namespace SateLink {
 // A descriptor is version 1, printable literal bytes and 0x80+decimal places.
@@ -20,10 +20,16 @@ class AutoSchema {
       return 1;
     }
   };
-  struct Entry { uint64_t id; uint32_t at; uint8_t age; };
+  struct Entry { uint64_t id; uint32_t at; uint8_t age, broadcasts; };
   Entry cache[4]={};
   uint8_t cursor=0, desc[80], values[64], n=0, m=0;
   uint32_t seq=0;
+#if SATELINK_SCHEMA_BATCH
+  SchemaBatch batch;
+  uint64_t previous=0;
+  uint32_t previousMs=0;
+  bool active=false;
+#endif
   bool packet(Print &port,uint32_t flight,uint32_t now,uint64_t id,bool schema) {
     using namespace SateLinkText::detail;
     uint8_t b[109]={'S','L',1,uint8_t(schema?240:241),1};
@@ -35,7 +41,25 @@ class AutoSchema {
     return port.write(b,29+len)==size_t(29+len);
   }
  public:
-  void reset(uint32_t first) { seq=first; memset(cache,0,sizeof cache); cursor=0; }
+  bool drain(Print &port,uint32_t flight,bool force) {
+#if SATELINK_SCHEMA_BATCH
+    if (batch.pending() && (force || batch.due(millis())))
+      return batch.drain(port,flight,seq);
+#endif
+    return true;
+  }
+  bool pending() const {
+#if SATELINK_SCHEMA_BATCH
+    return batch.pending();
+#else
+    return false;
+#endif
+  }
+  void reset(uint32_t first) {
+#if SATELINK_SCHEMA_BATCH
+    active=false;
+#endif
+    seq=first; memset(cache,0,sizeof cache); cursor=0; }
   void start() { n=1; desc[0]=1; m=0; }
   bool literal(const char *s) {
     if (!s) return false;
@@ -70,12 +94,34 @@ class AutoSchema {
     for (uint8_t i=0;i<n;i++) id=(id^desc[i])*1099511628211ULL;
     Entry *slot=nullptr;
     for (auto &e:cache) if (e.age && e.id==id) slot=&e;
-    if (!slot || slot->age>=16 || now-slot->at>=5000) {
+    uint8_t interval=16;
+#if SATELINK_SCHEMA_BATCH
+    if (slot && slot->broadcasts>=3) interval=48;
+#endif
+    bool broadcast=!slot || slot->age>=interval || now-slot->at>=5000;
+#if SATELINK_SCHEMA_BATCH
+    bool quick=active && previous==id && now-previousMs<=150;
+    if ((broadcast || !quick || !batch.fits(id,now,m)) && !batch.drain(port,flight,seq))
+      return ShortWrite;
+#endif
+    if (broadcast) {
       if (!packet(port,flight,now,id,true)) return ShortWrite;
+      uint8_t rounds=slot ? (slot->broadcasts<3 ? slot->broadcasts+1 : 3) : 1;
       if (!slot) slot=&cache[cursor++%4];
-      *slot={id,now,0};
+      *slot={id,now,0,rounds};
     }
     ++slot->age;
+#if SATELINK_SCHEMA_BATCH
+    previous=id; previousMs=now; active=true;
+    if (quick) {
+      bool compact=slot->broadcasts>=3;
+      for (const auto &e:cache)
+        if (e.age && e.id!=id && uint32_t(e.id)==uint32_t(id)) compact=false;
+      batch.add(id,now,values,m,compact);
+      if (!batch.full() && !batch.due(now) && slot->age%4) return Buffered;
+      return batch.drain(port,flight,seq) ? Sent:ShortWrite;
+    }
+#endif
     if (!packet(port,flight,now,id,false)) return ShortWrite;
     ++seq;
     return Sent;

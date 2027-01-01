@@ -1,11 +1,16 @@
 #include <Arduino.h>
 #include <cassert>
+#include <cstdlib>
 #include <chrono>
 uint32_t tick;
 struct Output: Print {
   bool bench=false,shortWrite=false;
   uint32_t total=0;
-  using Print::write;
+  bool trace=false;
+  size_t write(const uint8_t *p,size_t n) override {
+    if(trace && n>=21 && p[0]=='S' && p[1]=='L') fprintf(stderr,"%u\n",tick);
+    return Print::write(p,n);
+  }
   size_t write(uint8_t b) override {
     if (shortWrite) return 0;
     total=total*33+b;
@@ -40,6 +45,42 @@ void emit(int profile,int i) {
         Telemetry.print(',');
       }
       Telemetry.println(4294967295UL);break;
+    case 7:
+      Telemetry.print("$Jump,");
+      Telemetry.print(i%2 ? -31:17);
+      Telemetry.print(",");
+      Telemetry.println(i%2 ? 63:-53);break;
+    case 8:
+      Telemetry.print("$Drift,");
+      Telemetry.print(26.+(i%17)/100.,2);
+      Telemetry.print(",");
+      Telemetry.print(1013.2-i/10.,1);
+      Telemetry.print(",");
+      Telemetry.println(65.42+i/100.,2);break;
+    case 9:
+      Telemetry.print("$Wide,");
+      for(int j=0;j<14;j++) Telemetry.print(100000000UL+i+j);
+      Telemetry.println();break;
+    case 10:
+      Telemetry.print("$Extreme,");
+      Telemetry.print(i%2 ? 9223372036854775807UL:0UL);
+      Telemetry.print(",");
+      Telemetry.println(i%2 ? -0.001:0.001,2);break;
+    case 11:
+      Telemetry.print("$Step,");
+      Telemetry.print(1000000L+i*60);
+      Telemetry.print(",");
+      Telemetry.println(43700000L-i*55);
+      tick+=i%7;
+      break;
+    case 12:
+      Telemetry.print("$Mix,");
+      for(int j=0;j<8;j++) {
+        int val=(int)((uint32_t(i*37+j)*2654435761u)>>20)-2048;
+        Telemetry.print(val); Telemetry.print(',');
+      }
+      Telemetry.println(i%2 ? -0.001:0.001,2);
+      tick+=i%5; break;
     case 4:
       Telemetry.print("SENSOR,");Telemetry.print(i+1);
       Telemetry.print(",TEMP,");Telemetry.println(26.31,2);break;
@@ -53,12 +94,16 @@ int main(int argc,char**argv){
   int profile=atoi(argv[1]);
   Serial.bench=argc>3;
   assert(Telemetry.begin(Serial,atoi(argv[2])));
+  if (profile==11) tick=UINT32_MAX-220;
+  Serial.trace=getenv("TRACE_SL")!=nullptr;
   const auto t=std::chrono::steady_clock::now();
-  int count=Serial.bench?200000:160;
-  for(int i=0;i<count;++i) emit(profile==6?i%3:profile,i);
+  int count=Serial.bench ? 200000 : (getenv("SL_LONG") ? 1800 : 160);
+  for(int i=0;i<count;++i) emit(profile==6 ? i%3 : profile==13 ? (i<71 ? 8:0) : profile,i);
+  assert(Telemetry.flush());
   assert(!Telemetry.errors());
   if(Serial.bench) fprintf(stderr,"%d %s %.1f ns/line %u\n",profile,argv[2],
     std::chrono::duration<double,std::nano>(std::chrono::steady_clock::now()-t).count()/count, Serial.total);
+  Serial.trace=false;
   Serial.bench=true;
   assert(Telemetry.begin(Serial,true));
   Telemetry.print("$A,");assert(!Telemetry.println(NAN,2));
@@ -71,4 +116,19 @@ int main(int argc,char**argv){
   Serial.shortWrite=false;
   Telemetry.print("$A,");assert(Telemetry.println(2));
   assert(Telemetry.errors()==5);
+#if SATELINK_SCHEMA_BATCH
+  assert(Telemetry.begin(Serial,true));
+  emit(0,0); emit(0,1);
+  assert(Telemetry.status()==SateLinkText::Buffered);
+  tick+=199;
+  assert(Telemetry.poll() && Telemetry.status()==SateLinkText::Buffered);
+  ++tick;
+  Serial.shortWrite=true;
+  assert(!Telemetry.poll());
+  Serial.shortWrite=false;
+  assert(Telemetry.flush() && Telemetry.status()==SateLinkText::Sent);
+  assert(Telemetry.errors()==1);
+  emit(0,0);emit(0,1);emit(2,2);
+  assert(Telemetry.status()==SateLinkText::Sent);
+#endif
 }

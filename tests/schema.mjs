@@ -5,7 +5,7 @@ import { messages, station } from "../station/client.mjs";
 const wasm = fs.readFileSync("dist/satelink.wasm");
 const convert = await messages(wasm),
   decode = await station(wasm);
-const generate = (i, b) => run("dist/fixture", [String(i), String(b)]);
+const generate = (i, b) => run("dist/immediate", [String(i), String(b)]);
 function frames(buf) {
   const out = [];
   for (let p = 0; p < buf.length;) {

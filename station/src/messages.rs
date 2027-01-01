@@ -189,16 +189,28 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
     }
     let frames_have_format = frames.iter().any(|f| f.k == 240);
     let mut seen = std::collections::BTreeSet::new();
-    for (ordinal, f) in frames.into_iter().enumerate() {
+    let expanded = frames.into_iter().flat_map(|f| {
+        let rows = match f.k {
+            242 => crate::schema::expand(&f),
+            243 => catalog.compact(f),
+            _ => Ok(vec![f]),
+        };
+        rows.unwrap_or_else(|_| {
+            invalid += 1;
+            Vec::new()
+        })
+    });
+    let mut bad_quality = 0;
+    for (ordinal, f) in expanded.enumerate() {
         if *clock.flight.get_or_insert(f.id) != f.id {
             return Err("請分開不同任務");
         }
         if f.k == 240 {
             continue;
         }
-        if f.k == 241 {
+        if matches!(f.k, 241 | 243) {
             if f.q != 1 {
-                invalid += 1;
+                bad_quality += 1;
                 continue;
             }
             if !seen.insert((f.seq, f.ms)) {
@@ -209,13 +221,17 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
             let fixed = clock.seq.take();
             clock.advance(f.id, f.seq, f.ms)?;
             clock.seq = fixed;
+            if f.k == 243 {
+                pending += 1;
+                continue;
+            }
             match catalog.render(&f.p) {
                 Ok(Some(line)) => {
                     custom += 1;
                     buckets.insert((clock.elapsed, ordinal + 1), [None, None, None, Some(line)]);
                 }
                 Ok(None) => pending += 1,
-                Err(()) => invalid += 1,
+                Err(()) => bad_quality += 1,
             }
             continue;
         }
@@ -248,6 +264,7 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
             skipped += 1
         }
     }
+    invalid += bad_quality;
     let mut raw = String::new();
     let mut gps = String::new();
     let mut timeline = String::from("offset_ms,start,length\r\n");

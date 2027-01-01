@@ -27,6 +27,8 @@ tools/boards.sh
 
 [自訂 $Science 與自動格式廣播](knowledge/auto-schema.md) · Arduino 範例 AutoMessage。先寫文字，再只改 BINARY_MODE 切換二進位。
 
+[批次、差分與穩定期格式](knowledge/schema-batches.md) · 新版地面站可讀單筆和批次。舊接收器請在引入 SateLink 前設定 `#define SATELINK_SCHEMA_BATCH 0`。
+
 開啟[訊息範例](https://timcsy.github.io/SateLink/station.html#messages)或離線地面站，在 SL 二進位模式匯入檔案。
 選擇逐封包或時間窗，下載 SerialPortRx.log。命令列與瀏覽器使用同一份 Rust 格式化程式。
 [格式與驗證](knowledge/messages.md)
