@@ -9,3 +9,5 @@
 ## 0.18 獨立驗證
 
 tests/encoder.cpp 以相同振動合成不同頻率的兩組三軸資料。tests/check.mjs 比對原生與 WASM 結果，另驗證損毀、32 位元邊界、毫秒回繞和失效旗標。tests/browser.mjs 驗證離線匯入、串流和匯出。板卡編譯不量測實際功耗。
+
+完整年表、數表與工程決策見[開發知識庫](../knowledge/README.md)。

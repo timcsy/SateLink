@@ -25,4 +25,4 @@ tools/boards.sh
 - Rust 將 [station](station/Cargo.toml) 加入應用的 Cargo dependencies，呼叫 satelink::decode。
 - 網頁可載入 dist/satelink.wasm 與 [client.mjs](station/client.mjs)，持久化由 [store.mjs](station/store.mjs) 提供。事件代碼、感測器來源與校正值由應用解釋。
 
-[設計與驗證紀錄](history/README.md)
+[開發知識庫](knowledge/README.md) · [版本年表](knowledge/project-log.md) · [工程決策與反例](knowledge/decisions.md) · [驗證指南](knowledge/verification.md)
