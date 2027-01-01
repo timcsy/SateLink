@@ -4,6 +4,7 @@
 #include "FastPrint.h"
 #include "TemperatureBatch.h"
 #include "SensorStream.h"
+#include "SateLinkSignal.h"
 #include "Downlink.h"
 #include "RecoveryLink.h"
 

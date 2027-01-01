@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SateLink · 地面站</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 1120px;
+      padding: 24px;
+      background: #f4f6f5;
+      color: #142c3c;
+      font:
+        15px/1.6 system-ui,
+        sans-serif;
+    }
+    header,
+    nav,
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+      margin-bottom: 30px;
+    }
+    strong {
+      font-size: 23px;
+      letter-spacing: -1px;
+    }
+    b {
+      font-weight: 600;
+    }
+    small,
+    #status,
+    footer {
+      color: #536876;
+    }
+    header small {
+      color: #036e62;
+    }
+    button,
+    select,
+    label {
+      padding: 8px 14px;
+      border: 1px solid #cbd5d6;
+      background: white;
+      border-radius: 7px;
+      cursor: pointer;
+      color: inherit;
+      font: inherit;
+      max-width: 100%;
+    }
+    button:hover,
+    label:hover {
+      border-color: #007968;
+    }
+    label,
+    button.on {
+      color: white;
+      background: #006b61;
+    }
+    button:disabled {
+      opacity: 0.45;
+    }
+    h1 {
+      font-size: clamp(24px, 4vw, 34px);
+      margin: 0 0 14px;
+    }
+    h2 {
+      font-size: 17px;
+      margin: 0 auto 0 0;
+    }
+    section,
+    article {
+      border: 1px solid #dae2e3;
+      background: white;
+      border-radius: 12px;
+      padding: 19px;
+      min-width: 0;
+    }
+    section {
+      margin: 15px 0;
+    }
+    #stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 20px 0;
+    }
+    article b {
+      display: block;
+      font:
+        600 26px/1.5 ui-monospace,
+        monospace;
+    }
+    canvas {
+      width: 100%;
+      height: 245px;
+      display: block;
+      margin-top: 14px;
+    }
+    .cells {
+      display: grid;
+      grid-template-columns: repeat(20, 1fr);
+      gap: 3px;
+    }
+    .cells i {
+      height: 21px;
+      background: #e6ebeb;
+      border-radius: 3px;
+    }
+    .cells i.hit {
+      background: #128879;
+    }
+    .cells i:nth-child(6) {
+      border-left: 3px solid #e58933;
+    }
+    #event p {
+      margin: 8px 0 4px;
+    }
+    #status {
+      font-size: 13px;
+      margin-top: 12px;
+    }
+    #name {
+      overflow-wrap: anywhere;
+    }
+    #tips {
+      margin-left: auto;
+    }
+    footer {
+      margin-top: 22px;
+      font-size: 13px;
+    }
+    #serial {
+      margin-left: auto;
+    }
+    @media (max-width: 650px) {
+      body {
+        padding: 13px;
+      }
+      #stats {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      section,
+      article {
+        padding: 12px;
+      }
+      #serial {
+        margin: 0;
+      }
+      button,
+      label,
+      select {
+        font-size: 14px;
+        padding: 7px 9px;
+      }
+    }
+  </style>
+  <header>
+    <strong>◒ &nbsp;SateLink <small> / 地面站</small></strong
+    ><small>● 本機解碼　WebAssembly　0.16</small>
+  </header>
+  <h1 id="name">正在啟動</h1>
+  <nav>
+    <select id="format" aria-label="接收格式">
+      <option>SL 二進位</option>
+      <option>課堂文字</option>
+    </select>
+    <label>開啟紀錄<input type="file" hidden id="file" /></label
+    ><button id="early">模擬 · 1 Hz</button
+    ><button id="late">模擬 · 10 Hz</button
+    ><button id="serial">連接序列埠</button>
+  </nav>
+  <div id="status" role="status"></div>
+  <div id="stats"></div>
+  <section hidden id="track">
+    <h2>定位軌跡 · 北朝上</h2>
+    <canvas id="map"></canvas><small id="fix"></small>
+  </section>
+  <section id="event" hidden></section>
+  <section>
+    <div class="bar">
+      <h2>原始量測</h2>
+      <select id="series" aria-label="來源"></select
+      ><select id="axis" aria-label="欄位"></select>
+    </div>
+    <canvas id="chart"></canvas><small id="note"></small>
+  </section>
+  <nav>
+    <button id="raw">保存原始檔</button><button id="save">匯出量測 CSV</button
+    ><button id="summary">事件輪廓 CSV</button>
+  </nav>
+  <footer>
+    資料只在本機處理。有效樣本以點顯示，缺口不補值。事件格代表該秒收到至少一筆有效樣本，不能用來判定完整率。<br />序列埠接收使用
+    115200 baud，請在支援 Web Serial 的桌面瀏覽器開啟。請先保存再切換紀錄。
+  </footer>
+  <script type="module">
+    const $ = (id) => document.getElementById(id),
+      bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+    import { station } from "./client.mjs";
+    const decode = await station(bytes("@WASM@"));
+    const labels = {
+      1: "GPS",
+      2: "高度 cm",
+      3: "氣壓 Pa",
+      4: "加速度",
+      5: "角速度",
+      16: "光線",
+      32: "GPS",
+      33: "濕度 ×100",
+      34: "氣壓 Pa",
+      35: "溫度 °C ×100",
+      48: "IMU",
+      49: "姿態 Q14",
+      64: "ADC",
+    };
+    let raw = new Uint8Array(),
+      csv = "",
+      outline = "",
+      groups,
+      reader,
+      recording = false;
+    const text = () => $("format").selectedIndex === 1;
+    function option(node, title) {
+      node.add(new Option(title, title));
+    }
+    function render(data, title) {
+      raw = data;
+      $("name").textContent = title;
+      const res = decode(data, text() ? "text" : "binary");
+      const {
+        frames: n,
+        skipped: skip,
+        errors: bad,
+        unknown,
+        recovered: fec,
+      } = res;
+      const events = res.events.map((e) => [e.flight, e.ms, e.type]);
+      csv = res.csv;
+      const lines = csv.trimEnd().split("\n").slice(1);
+      $("status").textContent =
+        "略過 " +
+        skip +
+        " B　異常 " +
+        bad +
+        "　未展開 " +
+        unknown +
+        " 包　FEC 修復 " +
+        fec +
+        " 包";
+      const prev = $("series").value,
+        axis = $("axis").selectedIndex;
+      groups = new Map();
+      for (const line of lines) {
+        const a = line.split(","),
+          [id, t, k, s, q, ...v] = text()
+            ? [0, groups.values().next().value?.length || 0, 35, 0, +a[1], a[2]]
+            : a.map((x, i) => (i < 5 ? +x : x));
+        const key = text()
+          ? "課堂溫度 °C ×100"
+          : id + " / " + s + " · " + (labels[k] || "自訂 " + k);
+        if (!groups.has(key)) groups.set(key, []);
+        const valid =
+          (q & 7) === 1 &&
+          (k !== 16 || (+v[4] & 7) === 1) &&
+          (k !== 49 || s !== 0);
+        groups
+          .get(key)
+          .push({
+            id,
+            t,
+            k,
+            s,
+            valid,
+            v: v.filter((x) => x !== "").map(Number),
+          });
+      }
+      $("series").replaceChildren();
+      for (const key of groups.keys()) option($("series"), key);
+      if (groups.has(prev)) $("series").value = prev;
+      else
+        for (const [key, g] of groups)
+          if (g[0].k === 4) {
+            $("series").value = key;
+            break;
+          }
+      const box = $("event");
+      box.replaceChildren();
+      box.hidden = !events.length;
+      outline =
+        "flight,trigger_ms,event,offset_s,channel,source,valid_samples,min_x,max_x,min_y,max_y,min_z,max_z\n";
+      for (const [id, ms, type] of events) {
+        const h = document.createElement("h2");
+        h.textContent =
+          "事件 " + type + "" +
+          " · 任務 " +
+          id +
+          "　" +
+          ms +
+          " ms　前 5 秒 / 後 15 秒";
+        box.append(h);
+        for (const k of [4, 5]) {
+          const matches = [...groups.values()].filter(
+            (g) => g[0].id === id && g[0].k === k,
+          );
+          if (!matches.length) matches.push([]);
+          for (const g of matches) {
+            const bins = Array.from({ length: 20 }, () => []),
+              src = g[0]?.s ?? "";
+            for (const a of g)
+              if (a.valid)
+                bins[Math.floor(((a.t - ms) | 0) / 1000) + 5]?.push(a.v);
+            const desc = document.createElement("p");
+            desc.textContent =
+              labels[k] +
+              " " +
+              src +
+              "　" +
+              bins.filter((b) => b.length).length +
+              "/20 秒　" +
+              bins.reduce((n, b) => n + b.length, 0) +
+              " 筆";
+            const grid = document.createElement("div");
+            grid.className = "cells";
+            box.append(desc, grid);
+            bins.forEach((b, i) => {
+              const el = document.createElement("i");
+              el.title = i - 5 + " 秒 · " + b.length + " 筆";
+              if (b.length) el.className = "hit";
+              grid.append(el);
+              const range = [0, 1, 2].flatMap((j) =>
+                b.length
+                  ? b.reduce(
+                      ([lo, hi], v) => [Math.min(lo, v[j]), Math.max(hi, v[j])],
+                      [Infinity, -Infinity],
+                    )
+                  : ["", ""],
+              );
+              outline +=
+                [id, ms, type, i - 5, k, src, b.length, ...range].join(",") +
+                "\n";
+            });
+          }
+        }
+      }
+      $("summary").disabled = !events.length;
+      $("stats").innerHTML = [
+        [text() ? "有效格式行數" : "通過校驗封包", n],
+        ["量測筆數", lines.length],
+        ["資料序列", groups.size],
+        ["原始位元組", data.length],
+      ]
+        .map(
+          ([k, v]) =>
+            "<article><small>" +
+            k +
+            "</small><b>" +
+            Number(v).toLocaleString() +
+            "</b></article>",
+        )
+        .join("");
+      axes(groups.has(prev) ? axis : 0);
+    }
+    function axes(selected = 0) {
+      const g = groups.get($("series").value),
+        a = $("axis");
+      a.replaceChildren();
+      if (g) {
+        const k = g[0].k;
+        g[0].v.forEach((_, i) =>
+          option(
+            a,
+            ([1, 32].includes(k)
+              ? [
+                  "UTC",
+                  "緯度 E7",
+                  "經度 E7",
+                  "高度 cm",
+                  "定位",
+                  "衛星",
+                  "HDOP ×100",
+                ]
+              : [4, 5].includes(k)
+                ? ["X", "Y", "Z"]
+                : [])[i] || "欄位 " + (i + 1),
+          ),
+        );
+        if (selected >= 0 && selected < a.length) a.selectedIndex = selected;
+      }
+      draw();
+    }
+    function trajectory() {
+      const current = groups.get($("series").value)?.[0];
+      const routes = [...groups.values()].filter(
+        (g) => [1, 32].includes(g[0].k) && g[0].id === current?.id,
+      );
+      const route = routes.find((g) => g[0] === current) || routes[0] || [];
+      const fixes = route.filter(
+        (r) =>
+          r.valid &&
+          r.v[4] > 0 &&
+          Math.abs(r.v[1]) <= 900000000 &&
+          Math.abs(r.v[2]) <= 1800000000,
+      );
+      $("track").hidden = !fixes.length;
+      if (!fixes.length) return;
+      const {
+        v: [, lat, lon],
+        s,
+        id,
+      } = fixes.at(-1);
+      const coords = fixes.map((r) => [
+        (r.v[2] - lon) * 0.011132 * Math.cos((lat * Math.PI) / 1800000000),
+        (r.v[1] - lat) * 0.011132,
+      ]);
+      let left = 0,
+        right = 0,
+        top = 0,
+        bottom = 0;
+      for (const [x, y] of coords) {
+        left = Math.min(x, left);
+        right = Math.max(x, right);
+        top = Math.max(top, y);
+        bottom = Math.min(bottom, y);
+      }
+      const c = $("map"),
+        w = c.clientWidth,
+        h = 245,
+        ctx = c.getContext("2d"),
+        scale = Math.min(
+          (w - 44) / Math.max(1, right - left),
+          (h - 44) / Math.max(1, top - bottom),
+        );
+      c.width = w * 2;
+      c.height = h * 2;
+      ctx.scale(2, 2);
+      ctx.fillStyle = "#eff5f4";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#006b61";
+      for (const [x, y] of coords)
+        ctx.fillRect(
+          w / 2 + (x - (right + left) / 2) * scale - 1.5,
+          h / 2 - (y - (top + bottom) / 2) * scale - 1.5,
+          3,
+          3,
+        );
+      ctx.fillStyle = "#d56628";
+      ctx.beginPath();
+      ctx.arc(
+        w / 2 - ((right + left) * scale) / 2,
+        h / 2 + ((top + bottom) * scale) / 2,
+        6,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+      $("fix").textContent =
+        "任務 " +
+        id +
+        " / 來源 " +
+        s +
+        " · " +
+        fixes.length +
+        " 次定位 · 橘點為最後有效定位 " +
+        (lat / 1e7).toFixed(7) +
+        ", " +
+        (lon / 1e7).toFixed(7) +
+        " · 局部平面近似";
+    }
+    function draw() {
+      trajectory();
+      const c = $("chart"),
+        ctx = c.getContext("2d"),
+        w = c.clientWidth,
+        h = 245;
+      c.width = w * 2;
+      c.height = h * 2;
+      ctx.scale(2, 2);
+      const g = groups.get($("series").value) || [],
+        j = $("axis").selectedIndex;
+      const a = g.filter(
+        (r) =>
+          r.valid &&
+          r.v.length > j &&
+          (![1, 32].includes(r.k) || j >= 4 || r.v[4] > 0),
+      );
+      $("note").textContent =
+        "有效 " +
+        a.length +
+        " / " +
+        g.length +
+        " 筆 · " +
+        (text() ? "依輸入順序，文字未提供採樣時間" : "橫軸為相對首筆採樣秒數");
+      if (!a.length) {
+        ctx.fillText("沒有有效樣本，請確認接收格式。", 12, 45);
+        return;
+      }
+      let lo = Infinity,
+        hi = -Infinity;
+      for (const r of a) {
+        lo = Math.min(lo, r.v[j]);
+        hi = Math.max(hi, r.v[j]);
+      }
+      const dt = (r) => (r.t - g[0].t) | 0,
+        end = dt(g.at(-1)),
+        pad = w < 500 ? 69 : 92;
+      ctx.font = "11px monospace";
+      ctx.fillStyle = "#52677a";
+      ctx.strokeStyle = "#e1e7e7";
+      for (let i = 0; i <= 4; i++) {
+        const y = 12 + i * 50;
+        ctx.fillText(+(hi - ((hi - lo) * i) / 4).toPrecision(6), 1, y + 4);
+        ctx.beginPath();
+        ctx.moveTo(pad, y);
+        ctx.lineTo(w - 6, y);
+        ctx.stroke();
+      }
+      ctx.fillText("0", pad, 235);
+      ctx.textAlign = "right";
+      ctx.fillText(text() ? end : end / 1000 + " s", w - 6, 235);
+      ctx.fillStyle = "#007669";
+      for (const r of a)
+        ctx.fillRect(
+          pad + (dt(r) / (end || 1)) * (w - pad - 10),
+          lo === hi ? 112 : 12 + ((hi - r.v[j]) / (hi - lo)) * 200,
+          2.7,
+          2.7,
+        );
+    }
+    $("series").onchange = () => axes();
+    $("axis").onchange = draw;
+    window.onresize = draw;
+    for (const [id, s, t] of [
+      ["early", "@EARLY@", 1],
+      ["late", "@LATE@", 10],
+    ])
+      $(id).onclick = () => {
+        $("format").selectedIndex = 0;
+        render(bytes(s), "振動測試 / " + t + " Hz");
+      };
+    $("format").onchange = () => render(raw, $("name").textContent);
+    const limit = 8 * 1024 * 1024;
+    $("file").onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      e.target.value = "";
+      if (f.size > limit)
+        return alert("離線頁面單檔上限 8 MiB，大檔請用命令列版。");
+      render(new Uint8Array(await f.arrayBuffer()), f.name);
+    };
+    function save(name, data) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([data]));
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
+    $("save").onclick = () => save("samples.csv", csv);
+    $("summary").onclick = () => save("outline.csv", outline);
+    $("raw").onclick = () => save("capture.bin", raw);
+    $("serial").onclick = async () => {
+      if (recording) {
+        await reader?.cancel();
+        return;
+      }
+      if (!navigator.serial)
+        return alert("此環境無法使用 Web Serial，請改用 Chrome 或匯入檔案。");
+      let port,
+        last = 0,
+        used = 0,
+        error = "",
+        buf = new Uint8Array(limit),
+        started = false;
+      const update = () => render(buf.slice(0, used), "序列埠　/　115200");
+      try {
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        reader = port.readable.getReader();
+        recording = started = true;
+        for (const id of ["early", "late", "file", "format"])
+          $(id).disabled = true;
+        $("serial").textContent = "停止接收";
+        update();
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (used + value.length > limit) {
+            error = "已達容量上限，已停止接收，請保存原始檔。";
+            break;
+          }
+          buf.set(value, used);
+          used += value.length;
+          if (Date.now() - last > 1200) {
+            update();
+            last = Date.now();
+          }
+        }
+      } catch (e) {
+        error = e.message;
+      } finally {
+        reader?.releaseLock();
+        reader = null;
+        await port?.close().catch(() => {});
+        recording = false;
+        if (started) update();
+        $("serial").textContent = "連接序列埠";
+        for (const id of ["early", "late", "file", "format"])
+          $(id).disabled = false;
+        if (error) $("status").textContent = error;
+      }
+    };
+    $("early").click();
+  </script>
+</html>
