@@ -78,7 +78,17 @@ try {
         await page.reload();
         assert.equal(await page.locator(".turn").count(), 4);
       }
-      if (id === 16) assert.match(await turn.innerText(), /1,415/);
+      if (id === 16) {
+        assert.match(await turn.innerText(), /1,415.*20 秒/);
+        assert.match(await turn.innerText(), /85 筆缺口全在外圍/);
+      }
+      if (id === 14)
+        assert.match(
+          await turn.innerText(),
+          /10,085 筆[\s\S]*19,350 筆[\s\S]*27 場/,
+        );
+      if (id === "layers")
+        assert.match(await turn.innerText(), /59.3%[\s\S]*68.1%/);
       if (id === 1 || id === "helper" || id === "text" || id === 4) {
         await click("#round" + i + " .compare");
         const diff = await page.innerText("#source");
