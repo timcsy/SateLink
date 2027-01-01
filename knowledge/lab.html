@@ -1,0 +1,1588 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  />
+  <title>SateLink · 和 AI 一起做遙測</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #1f3333;
+      background: #fff;
+      font:
+        15px/1.72 system-ui,
+        "PingFang TC",
+        "Microsoft JhengHei",
+        sans-serif;
+      --ink: #106c60;
+      --line: #e2e8e5;
+      --muted: #637470;
+    }
+    button,
+    input,
+    textarea {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      border-radius: 9px;
+      padding: 7px 11px;
+    }
+    button:hover {
+      background: #edf4f1;
+    }
+    button:disabled {
+      cursor: default;
+      opacity: 0.55;
+    }
+    button:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid #108c79;
+    }
+    body {
+      height: 100vh;
+      height: 100dvh;
+      display: grid;
+      grid-template-columns: 267px minmax(0, 1fr);
+    }
+    aside {
+      background: #f5f7f5;
+      border-right: 1px solid var(--line);
+      padding: 27px 19px 16px;
+      display: flex;
+      flex-direction: column;
+      overflow: auto;
+    }
+    #brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 21px;
+      letter-spacing: -0.6px;
+      font-weight: 700;
+      padding: 0 10px;
+    }
+    svg {
+      vertical-align: middle;
+    }
+    #brand svg,
+    .avatar {
+      background: var(--ink);
+      border-radius: 10px;
+      color: white;
+      width: 34px;
+      height: 34px;
+      padding: 5px;
+    }
+    small,
+    .small {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .mono,
+    .label,
+    kbd,
+    code,
+    pre {
+      font-family: ui-monospace, Menlo, monospace;
+    }
+    .label {
+      color: #53736c;
+      font-size: 11px;
+      letter-spacing: 1.3px;
+      font-weight: bold;
+    }
+    .progress {
+      margin: 33px 11px 21px;
+    }
+    #meter {
+      height: 5px;
+      background: #dce5e0;
+      border-radius: 4px;
+      margin-top: 11px;
+      overflow: hidden;
+    }
+    #fill {
+      background: #167d68;
+      height: 100%;
+    }
+    nav button {
+      display: flex;
+      gap: 11px;
+      text-align: left;
+      align-items: center;
+      width: 100%;
+      padding: 12px 10px;
+      color: #556561;
+      font-size: 14px;
+      margin-bottom: 3px;
+    }
+    nav button.current {
+      background: #dfeee8;
+      color: #075749;
+      font-weight: 650;
+    }
+    nav button span {
+      font: 12px monospace;
+      color: #68837a;
+      border: 1px solid #cfdcd6;
+      width: 25px;
+      height: 25px;
+      line-height: 23px;
+      border-radius: 50%;
+      text-align: center;
+    }
+    nav .current span,
+    nav .past span {
+      color: white;
+      background: var(--ink);
+      border-color: var(--ink);
+    }
+    .bottom {
+      margin-top: auto;
+      padding-top: 24px;
+    }
+    .bottom button {
+      display: block;
+      text-align: left;
+      width: 100%;
+      font-size: 14px;
+    }
+    .bottom small {
+      display: block;
+      margin: 12px 10px 0;
+      font-size: 12px;
+    }
+    main {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      height: 100%;
+      overflow: hidden;
+    }
+    header {
+      height: 62px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      padding: 0 28px;
+      gap: 12px;
+      font-size: 14px;
+    }
+    .right {
+      margin-left: auto;
+    }
+    #mode {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: #54706a;
+    }
+    #mode:before {
+      content: "";
+      height: 7px;
+      width: 7px;
+      background: #37a487;
+      border-radius: 50%;
+    }
+    #menu,
+    #shade {
+      display: none;
+    }
+    #feed {
+      overflow: auto;
+      scroll-padding: 14px;
+    }
+    .wrap {
+      max-width: 780px;
+      width: 100%;
+      margin: auto;
+      padding: 0 28px;
+    }
+    #thread {
+      padding-top: 32px;
+      padding-bottom: 15px;
+    }
+    h1 {
+      font-size: clamp(23px, 3vw, 31px);
+      letter-spacing: -0.7px;
+      line-height: 1.4;
+      margin: 8px 0 11px;
+    }
+    h2 {
+      font-size: 19px;
+      line-height: 1.45;
+      margin: 6px 0 10px;
+    }
+    p {
+      margin: 7px 0 13px;
+    }
+    .turn {
+      margin: 21px 0 26px;
+    }
+    .user {
+      margin: 0 0 24px auto;
+      background: #edf2f0;
+      max-width: 85%;
+      width: fit-content;
+      padding: 12px 17px;
+      border-radius: 17px 17px 4px 17px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .bot {
+      padding-left: 45px;
+      position: relative;
+    }
+    .avatar {
+      position: absolute;
+      left: 0;
+      top: -2px;
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+    }
+    .by {
+      font-size: 14px;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .by small {
+      font-weight: 400;
+      font-size: 12px;
+    }
+    .console {
+      background: #132e30;
+      color: #ddf4e8;
+      border-radius: 13px;
+      overflow: hidden;
+      margin: 16px 0;
+    }
+    .console .bar {
+      padding: 10px 17px;
+      display: flex;
+      align-items: center;
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: #accbc4;
+      border-bottom: 1px solid #ffffff20;
+    }
+    .console pre {
+      font-size: 14px;
+      line-height: 2;
+      overflow: auto;
+      margin: 0;
+      padding: 13px 18px 16px;
+    }
+    .console em {
+      font-style: normal;
+      color: #8be3bd;
+    }
+    .console i {
+      font-style: normal;
+      color: #ffcb87;
+    }
+    .prompt {
+      font-weight: 600;
+      color: #173e36;
+    }
+    .choice {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      margin: 9px 0;
+    }
+    .choice button {
+      border: 1px solid #d8e3df;
+      color: #375751;
+      font-size: 14px;
+      text-align: left;
+    }
+    .choice button[aria-pressed="true"] {
+      border-color: #63a796;
+      background: #eaf7f1;
+      color: #075747;
+    }
+    .note {
+      background: #fcf6ec;
+      border-left: 3px solid #d69848;
+      padding: 10px 13px;
+      border-radius: 0 7px 7px 0;
+      color: #734e22;
+      margin: 12px 0;
+    }
+    .tbl {
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      margin: 12px 0;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+    th,
+    td {
+      text-align: right;
+      padding: 9px 12px;
+      white-space: nowrap;
+    }
+    th {
+      background: #f3f7f5;
+      font-weight: 550;
+      color: #506962;
+    }
+    td {
+      border-top: 1px solid var(--line);
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+    details {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 12px;
+      overflow-wrap: anywhere;
+    }
+    summary {
+      cursor: pointer;
+    }
+    footer {
+      padding: 6px 0 12px;
+      background: #fff;
+      box-shadow: 0 -10px 20px #ffffffdd;
+    }
+    #composer {
+      border: 1px solid #b7c9c1;
+      border-radius: 19px;
+      background: white;
+      box-shadow: 0 4px 18px #182e2710;
+      padding: 13px 16px 11px;
+    }
+    #composer:focus-within {
+      border-color: #62a693;
+      box-shadow: 0 0 0 3px #197a6710;
+    }
+    .row {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+    textarea {
+      border: 0;
+      outline: none;
+      resize: none;
+      width: 100%;
+      line-height: 1.6;
+      padding: 0;
+      display: block;
+      background: transparent;
+      max-height: 125px;
+    }
+    textarea::placeholder {
+      color: #70857f;
+      opacity: 1;
+    }
+    #accept {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--ink);
+      padding: 5px 6px 5px 0;
+    }
+    kbd {
+      font-size: 12px;
+      line-height: 18px;
+      border: 1px solid #c9d9d3;
+      border-bottom-width: 2px;
+      border-radius: 5px;
+      padding: 0 6px;
+    }
+    #send {
+      border-radius: 50%;
+      background: var(--ink);
+      color: white;
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+    }
+    #send:hover {
+      background: #074a41;
+    }
+    #hint {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin: 7px 0 0;
+    }
+    .break {
+      text-align: center;
+      margin: 34px auto;
+      font-size: 13px;
+      color: var(--ink);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .break:before,
+    .break:after {
+      content: "";
+      height: 1px;
+      flex: 1;
+      background: var(--line);
+    }
+    #active {
+      scroll-margin-top: 10px;
+    }
+    input {
+      width: 115px;
+      border-radius: 6px;
+      padding: 3px 9px;
+      border: 1px solid #9db7ae;
+      margin: 0 8px;
+    }
+    #suggest {
+      font-size: 13px;
+      color: #526e67;
+      max-height: 64px;
+      overflow: auto;
+      margin: 0 0 8px;
+    }
+    #undo {
+      font-size: 13px;
+    }
+    #finish {
+      text-align: center;
+      padding: 15px;
+      background: #eaf6f1;
+      border-radius: 12px;
+    }
+    #finish button {
+      background: var(--ink);
+      color: #fff;
+    }
+    #hint:empty,
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 820px) {
+      body {
+        display: block;
+      }
+      aside {
+        display: none;
+        position: fixed;
+        left: 0;
+        inset-block: 0;
+        width: 266px;
+        z-index: 4;
+      }
+      body.open aside {
+        display: flex;
+      }
+      body.open #shade {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: #102b3050;
+        z-index: 3;
+      }
+      #menu {
+        display: block;
+        font-size: 20px;
+        padding: 3px;
+      }
+      header {
+        height: 52px;
+        padding: 0 15px;
+        gap: 9px;
+      }
+      .wrap {
+        padding: 0 17px;
+      }
+      #thread {
+        padding-top: 18px;
+      }
+      .bot {
+        padding: 0;
+      }
+      .by {
+        padding-left: 38px;
+        min-height: 30px;
+      }
+      .avatar {
+        top: 0;
+        width: 29px;
+        height: 29px;
+      }
+      footer {
+        padding-bottom: max(9px, env(safe-area-inset-bottom));
+      }
+      .console pre {
+        font-size: 13px;
+      }
+      .console .bar {
+        font-size: 10px;
+      }
+      .user {
+        max-width: 95%;
+      }
+      #mode {
+        font-size: 11px;
+      }
+      .turn {
+        margin: 16px 0 18px;
+      }
+      td,
+      th {
+        padding: 8px;
+        font-size: 13px;
+      }
+      #undo {
+        padding: 4px;
+      }
+      .choice button {
+        padding: 6px 9px;
+      }
+      textarea {
+        font-size: 16px;
+      }
+    }
+    @media (max-width: 430px) {
+      #mode {
+        display: none;
+      }
+      #hint {
+        font-size: 11px;
+      }
+      #undo {
+        margin-left: auto;
+      }
+    }
+    #reflection {
+      border-top: 1px solid var(--line);
+      margin: 28px 0 12px;
+      padding: 18px 0;
+    }
+    #reflection textarea {
+      padding: 11px 14px;
+      height: 105px;
+      border: 1px solid #b7c9c1;
+      border-radius: 10px;
+      resize: vertical;
+      max-height: 240px;
+    }
+    #reflection textarea:focus {
+      outline: 2px solid var(--ink);
+    }
+    #reflection .tbl {
+      margin-bottom: 16px;
+    }
+    #reflection label {
+      display: block;
+      font-weight: 600;
+      margin: 14px 0 7px;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .turn.new .bot {
+        animation: enter 0.35s ease-out both;
+      }
+      @keyframes enter {
+        from {
+          opacity: 0;
+          transform: translateY(5px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+    }
+    #latest {
+      font-size: 12px;
+      background: #eaf5ef;
+      color: #176454;
+      padding: 5px 8px;
+    }
+    @media (max-width: 520px) {
+      #mode {
+        display: none;
+      }
+      #undo {
+        margin-left: auto;
+      }
+      header {
+        gap: 6px;
+        font-size: 13px;
+      }
+      #hint {
+        line-height: 1.35;
+      }
+      #latest {
+        padding: 4px;
+      }
+      #text {
+        font-size: 16px;
+      }
+    }
+    @media (max-width: 365px) {
+      header {
+        padding: 0 8px;
+        font-size: 12px;
+      }
+      #undo {
+        font-size: 12px;
+      }
+    }
+  </style>
+  <body>
+    <div id="shade"></div>
+    <aside>
+      <div id="brand">
+        <svg
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M2 16h5l4-11 6 21 4-13 2 3h5" /></svg
+        >SateLink
+      </div>
+      <div class="progress">
+        <div class="row">
+          <b>開發旅程</b><small class="right mono" id="count"></small>
+        </div>
+        <div id="meter"><div id="fill"></div></div>
+      </div>
+      <nav aria-label="章節"></nav>
+      <div class="bottom">
+        <button id="save">↓　匯出我的實驗筆記</button
+        ><button id="reset">↺　重新開始</button
+        ><small id="storage">進度只保存在這個瀏覽器。</small>
+      </div>
+    </aside>
+    <main>
+      <header>
+        <button id="menu" aria-label="章節與筆記">☰</button><b>AI 對話實驗室</b
+        ><button id="latest" hidden>回到最新 ↓</button
+        ><span id="mode" class="right">離線教學回放</span
+        ><button id="undo">↶ 上一步</button>
+      </header>
+      <div id="feed"><div id="thread" class="wrap"></div></div>
+      <footer>
+        <div class="wrap">
+          <div id="composer">
+            <div id="suggest" hidden></div>
+            <textarea
+              id="text"
+              rows="2"
+              maxlength="1200"
+              aria-label="輸入你的提問，按 Tab 採納提示"
+            ></textarea>
+            <div class="row">
+              <button id="accept"><kbd>Tab</kbd> 採納提示</button
+              ><small class="right" id="step"></small
+              ><button id="send" aria-label="送出">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="22"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  fill="none"
+                >
+                  <path d="M12 20V4m-7 7 7-7 7 7" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div id="finish" hidden>
+            <button id="review">寫反思</button>　<button id="export">
+              下載我的實驗筆記
+            </button>
+          </div>
+          <div id="hint" role="status"></div>
+        </div>
+      </footer>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const chapters = [
+        "第一筆溫度",
+        "二進位的代價",
+        "先把資料湊成一批",
+        "五種感測器",
+        "消失的二十秒",
+        "回報也會消失",
+        "別只測熟悉的情境",
+        "最後一次傳輸",
+        "驗證與交付",
+      ];
+      const table = (...rows) =>
+        '<div class="tbl"><table>' +
+        rows
+          .map(
+            (r, i) =>
+              "<tr>" +
+              r
+                .split("|")
+                .map((x) => (i ? "<td>" + x + "</td>" : "<th>" + x + "</th>"))
+                .join("") +
+              "</tr>",
+          )
+          .join("") +
+        "</table></div>";
+      const note = (s) => '<div class="note">' + s + "</div>";
+      const term = (name, s) =>
+        '<div class="console"><div class="bar mono">' +
+        name +
+        '<span class="right">●　SIM</span></div><pre>' +
+        s +
+        "</pre></div>";
+      const fmt = (n) => n.toLocaleString("en-US");
+      function encode(n) {
+        const v = Math.round(n * 100),
+          a = (v & 65535).toString(16).toUpperCase().padStart(4, "0");
+        return { v, hex: a.slice(2) + " " + a.slice(0, 2) };
+      }
+      const steps = [];
+      function lesson(question, options, hints, reply, source) {
+        steps.push({ question, options, hints, reply, source });
+      }
+      const avr = "replay/avr.csv · Uno 16 MHz，記憶體輸出，未計 UART 等待。";
+      const link =
+        "replay/summary.csv · grid，36 組條件等權平均。速率涵蓋 384、768、1536 B/s 和交替速率。";
+      lesson(
+        "第 43 筆讀取失敗。你會怎麼讓接收端知道？",
+        ["填上 0", "送出 NA", "跳過這一筆"],
+        [
+          "我想先把讀不到的溫度填成 0。可以用三筆資料試試看嗎？",
+          "我想送出 NA。請幫我訂一行文字格式，讓接收端也分得出真正的零度。",
+          "讀不到就不要送。接收端能知道剛剛發生什麼嗎？",
+        ],
+        (i) =>
+          [
+            "試跑後，43 和 44 都是 0。你還能分出哪一筆真的在冰點嗎？",
+            "用 NA 標記失敗，序號照樣增加。這樣 0.00 仍是一次有效的量測。",
+            "序號從 42 跳到 44。你發現中間少了一筆，卻無法區分感測失敗和無線掉包。",
+          ][i] +
+          term(
+            "接收端　/　文字預覽",
+            "PROBE,42,TEMP,26.31\n" +
+              [
+                "PROBE,43,TEMP,<i>0.00</i>\n",
+                "PROBE,43,TEMP,<em>NA</em>\n",
+                "",
+              ][i] +
+              "PROBE,44,TEMP,0.00",
+          ) +
+          "我們約定每一行依序寫標頭、序號、欄位名和數值。接下來統一用 NA 表示失敗。",
+        "教學合成案例 · PROBE 為實驗標頭，正式範例預設為 SENSOR。",
+      );
+      lesson(
+        "換一筆溫度試試。你能從兩個位元組讀回原值嗎？",
+        [],
+        ["保留兩位小數，請把 {n} °C 轉成二進位，再帶我從接收端還原。"],
+        (i, n) => {
+          const { v, hex } = encode(n);
+          return (
+            "先把 " +
+            n +
+            " °C 乘以 100，得到帶正負號的整數 <b>" +
+            v +
+            "</b>。低位元組先送。" +
+            term(
+              "INT16　/　小端序",
+              "TX　<em>" + hex + "</em>\nRX　" + v + " ÷ 100 = " + n + " °C",
+            ) +
+            "接收端把第二個位元組乘 256，再加第一個。若結果 ≥ 32768，就減 65536。這只算溫度欄位，完整封包還要帶序號、時間和有效旗標。" +
+            note(
+              "失敗時看旗標，不能把 NA 當成 0。這裡能還原的是量化到百分之一度的值。",
+            )
+          );
+        },
+        "即時計算 · arduino/SateLink/src/SateLinkText.h。可回上一步試 −0.05 °C。",
+      );
+      lesson(
+        "換成二進位，計算一定更快嗎？",
+        ["先組好字串再轉", "直接送整數"],
+        [
+          "我想保留整行文字，再交給函式庫轉成二進位。請比較需要多少運算。",
+          "我想從整數直接編碼。和原本的文字寫法相比，真的划算嗎？",
+        ],
+        (i) =>
+          (i
+            ? "你省下了格式化與解析兩道工作。"
+            : "第一個瓶頸出現了。先組字串再拆開，花的時間比原本還久。") +
+          table(
+            "同一筆 26.31 °C|CPU 週期",
+            "原生浮點文字|7,447",
+            "組字再轉二進位|16,277",
+            "直接定點|1,796",
+          ) +
+          "但如果要求全班重寫成整數，原本練習過的 print 寫法怎麼辦？",
+        avr,
+      );
+      lesson(
+        "要保留 print，又想少做一次轉換。",
+        ["在 print 時取值", "先放棄易讀性"],
+        [
+          "可以在 print 收到數字時就取值，讓我只改一個開關嗎？",
+          "我要最快的方案。不過能不能也列出保留 print 的成本？",
+        ],
+        (i) =>
+          (i
+            ? "速度優先可以保留定點路徑。"
+            : "可以。讓函式庫在收到數字時直接編碼，文字模式仍照原本方式輸出。") +
+          term(
+            "Arduino　/　教學片段",
+            '<em>Telemetry.begin(Serial, true);</em>\nTelemetry.print("SENSOR,");\nTelemetry.print(42UL);\nTelemetry.print(",TEMP,");\nTelemetry.println(26.31, 2);',
+          ) +
+          table(
+            "路徑|CPU 週期",
+            "0.3 Telemetry|4,021",
+            "0.4 Telemetry|3,325",
+            "直接定點|1,796",
+          ) +
+          "true 開啟二進位。接收端也要獨立切換，否則會把位元組當成亂碼。這套轉換只認得已約定的欄位順序。",
+        avr + " 另見 experiments/avr.csv。",
+      );
+      lesson(
+        "五筆資料要省頻寬，先做哪一件？",
+        ["先研究差分", "先共用標頭"],
+        [
+          "我想只傳跟上一筆的差值。請把差分和組批各省多少分開算。",
+          "五筆資料能不能共用一份標頭？再看看差分值不值得做。",
+        ],
+        (i) =>
+          (i
+            ? "差分有用，但這輪最大的節省來自標頭。"
+            : "先共用標頭，已經拿到大部分的好處。") +
+          table(
+            "五筆量測|傳輸量|再省下",
+            "逐筆發送|120 B|—",
+            "合成一批|42 B|78 B",
+            "批內差分|38 B|4 B",
+          ) +
+          term(
+            "手算　/　每批保留第一筆",
+            "原值　2000　2001　2005\n傳送　<em>2000　 +1　 +4</em>",
+          ) +
+          "若中間一批消失，下一批仍有自己的起始值，可以重新解碼。",
+        "project-log.md · 早期五筆溫度實驗，含完整封包。",
+      );
+      lesson(
+        "每秒量一次，第一筆最多能等 5 秒。",
+        ["每批 16 筆", "每批 5 筆"],
+        [
+          "16 筆應該更省。我想知道等滿一批會不會太慢。",
+          "先用 5 筆，請比較多等幾秒能省多少流量。",
+        ],
+        (i) =>
+          (i
+            ? "等 4 秒符合時限，仍要為實際傳輸預留時間。"
+            : "等滿 16 筆要 15 秒，第一筆早就超時了。") +
+          table(
+            "每批上限|等滿時間|三路 AUTO",
+            "5 筆|4 秒|34,074 B",
+            "16 筆|15 秒|11,724 B",
+          ) +
+          "等待時間是（筆數 − 1）÷ 取樣頻率。可以設「到量或到時就送」，不能只看檔案大小。",
+        "replay/compression.csv · 三路各 1,801 筆，離線組批，未設短逾時。",
+      );
+      lesson(
+        "GPS 每秒 1 筆，加速度每秒 50 筆，能共用同一個時鐘節拍嗎？",
+        ["全部改成 1 Hz", "各自取樣和組批"],
+        [
+          "如果全部降到 1 Hz，半秒的振動還看得見嗎？",
+          "讓感測器各自採樣。哪些資料要先在裝置上保存？",
+        ],
+        (i) =>
+          (i
+            ? "各路保留自己的節奏，封包共用序號。"
+            : "半秒的振動可能剛好落在兩筆之間。後來壓縮得再好，也找不回沒採到的值。") +
+          table(
+            "感測器|Hz|30 分鐘筆數",
+            "GPS|1|1,800",
+            "高度|5|9,000",
+            "氣壓|4|7,200",
+            "加速度|50|90,000",
+            "陀螺儀|25|45,000",
+          ) +
+          "先存 153,000 筆原始量測，再決定哪些要傳。每筆保留來源、時間、整數和品質。",
+        "replay/compression.csv · raw.bin 逐筆核對。",
+      );
+      lesson(
+        "怎麼證明「無損」？",
+        ["看曲線像不像", "逐筆核對整數"],
+        [
+          "兩張圖看起來一樣，可以宣布無損了嗎？",
+          "請檢查每筆的時間、來源、品質和數值，連失敗的樣本也算。",
+        ],
+        (i) =>
+          (i
+            ? "把輸入當答案，逐筆比對後，這六種設定都能還原。"
+            : "曲線會遮住重複點與錯誤旗標。改用獨立產生的預期整數逐列核對。") +
+          table(
+            "五路，153,000 筆|位元組",
+            "逐筆|5,475,600",
+            "只組批|1,757,160",
+            "自選壓縮 AUTO|1,131,160",
+          ) +
+          "AUTO 每欄比較完整值、一階差分與二階差分，位元寬度依數值調整。和逐筆比省 79.34%，和只組批比省 35.63%。同一結果，分母不同。",
+        "replay/compression.csv · 六種 E4 設定與 RawLog；另驗證 2,976 批邊界資料。",
+      );
+      const gap =
+        "replay/summary.csv · ablation，768 B/s，掉包 10%，共同斷訊 20 秒，三組種子平均。";
+      lesson(
+        "振動發生時剛好斷訊 20 秒。先試哪一招？",
+        ["多送校驗資料", "重要封包送兩次"],
+        [
+          "先幫每六個封包加一個 XOR 校驗框，能救回那段振動嗎？",
+          "重要的封包多送一次，應該就不怕斷訊了吧？",
+        ],
+        (i) =>
+          (i
+            ? "第二份如果也在斷訊期間送出，兩份都會消失。"
+            : "一個 XOR 校驗框能修復組內一個遺失框。整組一起消失，就沒有足夠的線索。") +
+          table(
+            "策略|事件完整率",
+            "只估頻寬|5.49%",
+            "加 XOR 校驗|4.24%",
+            "加重要副本|6.58%",
+          ) +
+          note(
+            "這次增加校驗後，完整率甚至降低。封包變多會改變排程，也會占用原本能送資料的時間。",
+          ) +
+          "回想上一章。剛剛沒送出去的量測，還在哪裡？",
+        gap,
+      );
+      lesson(
+        "裝置上還有完整的原始紀錄。",
+        ["等復訊再補傳", "各種保護一起開"],
+        [
+          "復訊後從本機紀錄讀出事件前後的量測，照原始時間放回去，能救多少？",
+          "估速、校驗、副本和延遲回補一起開，跟單獨回補相比呢？",
+        ],
+        (i) =>
+          (i
+            ? "合用在這個條件下效果最好，代價是花更多頻寬。"
+            : "只加延遲回補，已把事件完整率從 5.49% 拉到 75.67%。") +
+          table(
+            "同一通道條件|事件完整率",
+            "只估頻寬|5.49%",
+            "加延遲回補|75.67%",
+            "完整保護|94.49%",
+          ) +
+          "一筆資料在第 31 秒量到，第 60 秒補到，畫圖要放在第 31 秒。再用來源和時間等資訊去掉副本。",
+        gap + " 完整保護取 runs.csv 的同條件模式 7。",
+      );
+      lesson(
+        "接收端已經有一部分資料，還要整段重送嗎？",
+        ["整段再送一次", "只要缺少的區段"],
+        [
+          "先試整段重送。能不能算出多少位元組其實已經送過？",
+          "請讓接收端列出缺口，發送端只補缺件，再跟整段重送比較。",
+        ],
+        (i) =>
+          (i
+            ? "這就是選擇性重傳（Selective Repeat ARQ）。"
+            : "整段重送容易實作，但會重複占用頻寬。") +
+          term(
+            "缺件清單　/　示意",
+            "批次　01　02　03　04　05\n收到　 ✓　 <i>×</i>　 ✓　 ✓　 <i>×</i>\n請求　<em>02、05</em>",
+          ) +
+          table(
+            "回報正常|事件完整率|重複量",
+            "整段補傳|87.49%|23,252 B",
+            "只補缺件|95.35%|9,558 B",
+          ) +
+          "先用校驗修好能修的，再列缺件。這裡偷偷用了一個假設：發送端聽得到回報。",
+        link + " 重複量四捨五入到 B。",
+      );
+      lesson(
+        "現在讓所有反向回報都消失。",
+        ["繼續等缺件清單", "逾時切換單向策略"],
+        [
+          "我想故意把回報全部切掉，看原本的選擇性重傳會怎麼失敗。",
+          "如果連回報都不可靠，逾時後改成單向保護，還能保住 GPS 嗎？",
+        ],
+        (i) =>
+          (i
+            ? "設計逾時降級，預留定位頻寬，再從儲存裝置主動排程重要資料。"
+            : "等不到缺件清單，發送端根本不知道要補什麼。") +
+          table(
+            "回程全斷|即時 GPS|事件完整率",
+            "只等缺件|77.53%|3.24%",
+            "混合保護與降級|79.85%|96.19%",
+            "自適應冗餘|82.16%|97.19%",
+          ) +
+          "沒收到確認，可能是原封包沒到，也可能只是確認訊息遺失。這就是為什麼不能一直重送同一包。",
+        link + " 模式 23、55、119。",
+      );
+      lesson(
+        "沒有回報，怎麼避免副本一直重複？",
+        ["比較噴泉碼", "再加滑動視窗"],
+        [
+          "我想用不同組合的修復資料，取代相同副本。可以先給我一個手算例子嗎？",
+          "把相鄰批次交錯傳送，換成滑動視窗，跟固定分組比一次。",
+        ],
+        (i) =>
+          (i
+            ? "先看一個最小的修復例子，再把不同時間的資料混入視窗。"
+            : "假設 A 和 B 是兩個位元組。收到 A 和它們的 XOR，就能算回 B。") +
+          term(
+            "XOR　/　教學縮例",
+            "A　　　1010\nA ⊕ B　1100\nB　　　<em>0110</em>",
+          ) +
+          "真正的噴泉碼會送出不同的線性組合。湊足獨立的組合才能還原。滑動視窗讓前後批次有重疊的保護。" +
+          table(
+            "固定斷訊起點|事件完整率|效率",
+            "固定分組|99.08%|55.86%",
+            "滑動視窗|100.00%|56.13%",
+          ) +
+          "看起來全拿到了。現在能放心選滑動視窗嗎？",
+        link + " 回程全斷。手算僅說明修復概念，實作採 GF(256)。",
+      );
+      lesson(
+        "測試都在同一秒開始斷訊。",
+        ["就用滿分方案", "換一批未知起點"],
+        [
+          "既然拿到 100%，我打算用滑動視窗。請試著推翻我的決定。",
+          "先凍結參數，用一批從沒看過的斷訊起點重跑。",
+        ],
+        (i) =>
+          (i
+            ? "這次沒有讓發送端提前知道斷訊時間。"
+            : "反例來了。同一個滑動方案，碰到不同起點，排名翻轉。") +
+          table(
+            "事件完整率|固定分組|滑動視窗",
+            "固定起點|99.08%|100.00%",
+            "隨機開發集|81.40%|77.12%",
+            "獨立驗證集|81.94%|78.08%",
+          ) +
+          note(
+            "舊開發集曾從 78.55% 提高到 79.58%。換資料後卻退步。別用同一份驗證集反覆挑參數。",
+          ) +
+          "如果每個時刻都一樣重要，我們追求總筆數。但如果研究只需要先證明振動發生過呢？",
+        "replay/summary.csv · 回程全斷，dev、holdout 各 160 組。舊值見 experiments/sliding-results.md。",
+      );
+      lesson(
+        "如果下一秒可能永遠失聯，你會優先傳什麼？",
+        ["保住每一秒的輪廓", "優先還原完整波形"],
+        [
+          "先分散送真實樣本，留住事件前後的輪廓，剩下再補。請模擬永久斷訊。",
+          "我想保留最完整的波形，優先保護核心時段。真的會比先傳輪廓好嗎？",
+        ],
+        (i) =>
+          (i
+            ? "分層保護能優先照顧核心，但失聯後，晚送的修復資料就沒有機會了。"
+            : "先傳分散的樣本，再逐步補回其餘樣本，這就是這次的漸進方案。") +
+          table(
+            "永久斷訊 100 組|輪廓達標|全部還原",
+            "分層|35 組|5 組",
+            "漸進|91 組|40 組",
+          ) +
+          "每秒兩個通道都至少有一筆有效值，才算覆蓋那秒。20 秒中至少覆蓋 16 秒，且觸發前一秒、當秒、後一秒都要有。" +
+          note(
+            "輪廓達標不能證明你抓到了最高峰。假如要分析頻譜，還得檢查缺口和取樣率。",
+          ),
+        "replay/summary.csv · cut，100 組配對。使用模擬真值界定觸發時間。",
+      );
+      lesson(
+        "選一個截點，看看當下能說什麼。",
+        ["46 秒", "90 秒", "130 秒", "240 秒"],
+        [46, 90, 130, 240].map(
+          (t) => "請把漸進傳輸停在第 " + t + " 秒。這時候能不能宣稱無損？",
+        ),
+        (i) => {
+          const n = [399, 831, 1415, 1500][i];
+          return (
+            "到第 " +
+            [46, 90, 130, 240][i] +
+            " 秒，1,500 筆事件樣本收到 <b>" +
+            fmt(n) +
+            " 筆</b>，還缺 " +
+            fmt(1500 - n) +
+            " 筆。" +
+            table(
+              "截點|歷史回放|這次合成",
+              "46 秒|349|399",
+              "90 秒|893|831",
+              "130 秒|1,500|1,415",
+              "240 秒|1,500|1,500",
+            ) +
+            (i === 3
+              ? "這組事件逐筆一致。不能把成功時間推廣到其他輸入。"
+              : "已收到的樣本數值正確，但整段波形仍有缺口。") +
+            " 同一個 130 秒截點，以前成功，這次仍缺 85 筆。"
+          );
+        },
+        "replay/runs.csv · example，768 B/s，無隨機掉包。歷史截點見 experiments/progressive-results.md。",
+      );
+      lesson(
+        "地面站移到瀏覽器後，怎麼驗收？",
+        ["比較兩端畫面", "故意破壞一個位元"],
+        [
+          "請把同一份檔案交給 Rust 命令列和瀏覽器，兩邊顯示相同就夠了嗎？",
+          "請故意翻轉第一個封包的一個位元，檢查地面站會不會連後面的資料也弄丟。",
+        ],
+        (i) =>
+          (i
+            ? "試著先預測：錯一個位元，應該丟掉幾筆？"
+            : "命令列和瀏覽器共用 Rust 解析器，同一個錯誤可能在兩邊都出現。還要另外產生已知答案，並故意送壞資料。") +
+          term(
+            "Rust　/　WebAssembly　·　驗收摘要",
+            "<em>PASS</em>　完整輸入　5,403 筆\n<i>SKIP</i>　首框 CRC 不符　32 B\n<em>PASS</em>　後續資料　5,387 筆",
+          ) +
+          "CRC 可以發現內容和校驗值對不上。這次首框有 16 筆，接收器跳過整框，再從下一個正確標頭解碼。保留原始接收檔，才有機會重播這次失敗。" +
+          note(
+            "回想第三章：批次越大，標頭越省，但一次壞框也可能讓更多資料消失。",
+          ),
+        "tests/research/check.mjs · temp16-3.bin，首框長 32 B；與移除首框後的結果逐列比對。",
+      );
+      lesson(
+        "最後交付。你願意把哪種策略設成預設？",
+        ["可能永久失聯", "長時間後會復訊"],
+        [
+          "我的設計先顧永久失聯時的輪廓。請幫我檢查代價，列出不能保證的事。",
+          "我的設計先顧復訊後的事件完整率。請用長遮蔽資料檢查，也列出代價。",
+        ],
+        (i) =>
+          (i
+            ? "你選擇分層保護。144 次長遮蔽後，平均還原 71.37% 的事件樣本。"
+            : "你選擇漸進傳輸。永久斷訊時 91 組保有輪廓，但長遮蔽後復訊會付出代價。") +
+          table(
+            "交付前的檢查|分層|漸進",
+            "永久斷訊輪廓達標|35%|91%",
+            "暫時中斷後事件完整率|71.37%|45.79%",
+            "永久斷訊平均重複量|10,467 B|7,971 B",
+            "永久斷訊平均日誌讀取次數|908|1,946",
+          ) +
+          "少傳重複資料，卻多讀了儲存卡。要知道哪個更省電，還得量整機電流。" +
+          note(
+            "交付作業：匯出你的對話，圈出一次你改變想法的地方，寫下讓你改變的數字，以及接下來想測的情境。",
+          ),
+        "replay/summary.csv · cut 與 long 是不同情境，不能合併為同一批樣本。",
+      );
+      const key = "satelink.lab.v2",
+        box = $("text"),
+        feed = $("feed");
+      let reflection = "",
+        log = [],
+        choice = 0,
+        num = "26.31",
+        dirty = false;
+      const escape = (s) =>
+        s
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;");
+      try {
+        reflection = localStorage.getItem(key + ".notes") || "";
+        const old = JSON.parse(localStorage.getItem(key) || "[]");
+        if (
+          Array.isArray(old) &&
+          old.length <= steps.length &&
+          old.every(
+            (r, i) =>
+              r &&
+              typeof r.msg === "string" &&
+              typeof steps[i].hints[r.choice] === "string" &&
+              Number.isInteger(r.choice) &&
+              typeof r.num === "string" &&
+              /^-?\d{1,3}\.\d\d$/.test(r.num),
+          )
+        )
+          log = old;
+      } catch {}
+      function store() {
+        try {
+          localStorage.setItem(key, JSON.stringify(log));
+          localStorage.setItem(key + ".notes", reflection);
+        } catch {
+          $("storage").textContent = "瀏覽器無法儲存進度，請匯出筆記。";
+        }
+      }
+      const icon =
+        '<span class="avatar"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M1 13h5l3-10 5 18 3-11 2 3h4"/></svg></span>';
+      const head =
+        '<div class="by">' + icon + "SateLink <small>AI 助教</small></div>";
+      const intro =
+        '<div class="label">SATELINK　/　01</div><h1>從一行溫度，做出遙測系統</h1><p class="small">18 輪引導對話 · 約 20 分鐘 · 離線回放，數據來自開發紀錄</p><div class="bot">' +
+        head +
+        "<p>你負責寫發送端，我來幫你檢查接收結果。先看 Arduino 每秒量一次溫度時，剛剛發生了什麼。</p>" +
+        term(
+          "SERIAL MONITOR　 /　 115200",
+          "<em>42</em>　 26.31 °C\n<i>43</i>　 <i>讀取失敗</i>\n<em>44</em>　 0.00 °C",
+        ) +
+        "</div>";
+      function checkScroll() {
+        $("latest").hidden =
+          feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+      }
+      feed.onscroll = checkScroll;
+      $("latest").onclick = () => {
+        feed.scrollTop = feed.scrollHeight;
+      };
+      function closeMenu() {
+        document.body.classList.remove("open");
+      }
+      function jump(i) {
+        closeMenu();
+        const el = $("part" + i);
+        if (el) el.scrollIntoView({ block: "start" });
+        checkScroll();
+      }
+      function render(fresh = false) {
+        const n = log.length,
+          step = steps[n],
+          part = Math.min(chapters.length - 1, Math.floor(n / 2));
+        $("count").textContent = n + " / " + steps.length;
+        $("fill").style.width = (100 * n) / steps.length + "%";
+        $("undo").disabled = !n;
+        $("undo").onclick = undo;
+        $("step").textContent = "第 " + Math.min(n + 1, steps.length) + " 輪";
+        const nav = document.querySelector("nav");
+        nav.replaceChildren();
+        chapters.forEach((name, i) => {
+          const b = document.createElement("button"),
+            done = n >= i * 2 + 2;
+          b.innerHTML =
+            "<span>" +
+            (done ? "✓" : String(i + 1).padStart(2, "0")) +
+            "</span>" +
+            name;
+          b.className = done ? "past" : part === i ? "current" : "";
+          b.disabled = i > part;
+          b.onclick = () => jump(i);
+          nav.append(b);
+        });
+        let html = '<div id="part0">' + intro + "</div>";
+        for (let j = 0; j <= n; j++) {
+          if (j && j % 2 === 0 && j < steps.length)
+            html +=
+              '<div class="break" id="part' +
+              j / 2 +
+              '">' +
+              String(j / 2 + 1).padStart(2, "0") +
+              "　" +
+              chapters[j / 2] +
+              "</div>";
+          if (j === n) break;
+          const s = steps[j],
+            r = log[j];
+          html +=
+            '<section class="turn" id="round' +
+            j +
+            '"><div class="user">' +
+            escape(r.msg) +
+            '</div><div class="bot">' +
+            head +
+            '<p class="small">' +
+            s.question +
+            "　·　" +
+            (s.options[r.choice] || r.num + " °C") +
+            "</p>" +
+            s.reply(r.choice, r.num) +
+            "<details><summary>實驗依據</summary>" +
+            s.source +
+            "</details></div></section>";
+        }
+        const thread = $("thread");
+        thread.innerHTML = html;
+        if (fresh && n) $("round" + (n - 1)).classList.add("new");
+        if (!step) {
+          const card = document.createElement("div");
+          card.id = "reflection";
+          card.innerHTML =
+            '<div class="label">REVIEW　/　18</div><h2>回頭看你的設計</h2>' +
+            table(
+              "回合|你當時的決定",
+              ...[0, 4, 8, 13, 16, 17].map(
+                (i) =>
+                  String(i + 1) +
+                  "・" +
+                  chapters[Math.floor(i / 2)] +
+                  "|" +
+                  steps[i].options[log[i].choice],
+              ),
+            ) +
+            '<label for="notes">哪個數字讓你改變了決定？</label><textarea id="notes" maxlength="3000" placeholder="我原本以為……，直到我看到……。如果再測一次，我想改變……"></textarea><small>這段反思會一起匯出。你可以從章節目錄回看每次實驗。</small>';
+          thread.append(card);
+          $("notes").value = reflection;
+          $("notes").oninput = (e) => {
+            reflection = e.target.value;
+            store();
+          };
+        }
+        $("composer").hidden = !step;
+        $("finish").hidden = !!step;
+        if (step) {
+          const active = document.createElement("section");
+          active.id = "active";
+          active.innerHTML =
+            '<p class="prompt">' +
+            step.question +
+            '</p><div class="choice"></div>';
+          thread.append(active);
+          for (const [i, label] of step.options.entries()) {
+            const b = document.createElement("button");
+            b.textContent = label;
+            b.onclick = () => {
+              choice = i;
+              sync();
+              if (!dirty) box.value = "";
+              update();
+              if (matchMedia("(pointer:fine)").matches)
+                box.focus({ preventScroll: true });
+            };
+            active.lastChild.append(b);
+          }
+          if (n === 1) {
+            active.lastChild.innerHTML =
+              '<label>溫度<input id="temp" inputmode="decimal" aria-label="溫度" maxlength="7">°C</label>';
+            $("temp").value = num;
+            $("temp").oninput = (e) => {
+              num = e.target.value.trim();
+              if (!dirty) box.value = "";
+              update();
+            };
+          }
+          sync();
+        }
+        update();
+        requestAnimationFrame(checkScroll);
+        if (!n) feed.scrollTop = 0;
+        else {
+          const last = !fresh && !step ? $("reflection") : $("round" + (n - 1));
+          feed.scrollTop = Math.min(
+            feed.scrollHeight - feed.clientHeight,
+            feed.scrollTop +
+              last.getBoundingClientRect().top -
+              feed.getBoundingClientRect().top -
+              15,
+          );
+        }
+      }
+      function sync() {
+        document
+          .querySelectorAll("#active button")
+          .forEach((b, i) =>
+            b.setAttribute("aria-pressed", String(i === choice)),
+          );
+      }
+      function valid() {
+        return (
+          /^-?\d{1,3}(\.\d{1,2})?$/.test(num) &&
+          +num >= -327.68 &&
+          +num <= 327.67
+        );
+      }
+      function suggestion() {
+        return (
+          steps[log.length]?.hints[choice].replace(
+            "{n}",
+            Number(num).toFixed(2),
+          ) || ""
+        );
+      }
+      function update() {
+        const ready = log.length < steps.length;
+        const s = valid() ? suggestion() : "請先輸入有效溫度";
+        box.placeholder = s;
+        box.style.height = "auto";
+        box.style.height = Math.min(125, Math.max(49, box.scrollHeight)) + "px";
+        $("accept").disabled = !valid() || box.value === s;
+        $("send").disabled = !valid() || !box.value.trim();
+        $("suggest").hidden = !box.value || box.value === s || !ready;
+        $("suggest").textContent = "提示：" + s;
+        $("hint").textContent = !ready
+          ? "回放完成 · 可從上一步重試不同決策"
+          : !valid()
+            ? "溫度範圍 −327.68 至 327.67，最多兩位小數。"
+            : "選擇做法後可改寫提示，回覆依選項播放。Enter 送出，Shift + Enter 換行。";
+      }
+      function accept() {
+        if (!valid() || !steps[log.length]) return;
+        if (
+          dirty &&
+          box.value &&
+          !suggestion().startsWith(box.value) &&
+          !confirm("要用提示取代目前的草稿嗎？")
+        )
+          return;
+        box.value = suggestion();
+        dirty = false;
+        update();
+        box.focus({ preventScroll: true });
+        box.setSelectionRange(box.value.length, box.value.length);
+      }
+      function send() {
+        if (!steps[log.length] || !valid() || !box.value.trim()) return;
+        log.push({
+          choice,
+          num: Number(num).toFixed(2),
+          msg: box.value.trim(),
+        });
+        choice = 0;
+        num = "26.31";
+        box.value = "";
+        dirty = false;
+        store();
+        render(true);
+        if (matchMedia("(pointer:fine)").matches && log.length < steps.length)
+          box.focus({ preventScroll: true });
+      }
+      function undo() {
+        if (!log.length) return;
+        const prev = log.pop();
+        choice = prev.choice;
+        num = prev.num;
+        box.value = prev.msg;
+        dirty = box.value !== suggestion();
+        store();
+        render();
+        feed.scrollTop = feed.scrollHeight;
+        box.focus({ preventScroll: true });
+      }
+      box.oninput = () => {
+        dirty = !!box.value;
+        update();
+      };
+      box.onkeydown = (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (
+          e.key === "Tab" &&
+          !e.shiftKey &&
+          valid() &&
+          suggestion().startsWith(box.value) &&
+          box.value !== suggestion()
+        ) {
+          e.preventDefault();
+          accept();
+        }
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          if (!e.repeat) send();
+        }
+      };
+      $("accept").onclick = accept;
+      $("send").onclick = send;
+      $("reset").onclick = () => {
+        if (
+          (log.length || box.value) &&
+          !confirm("清除這次對話並從頭開始？請先匯出要保留的筆記。")
+        )
+          return;
+        log = [];
+        reflection = "";
+        choice = 0;
+        num = "26.31";
+        box.value = "";
+        dirty = false;
+        store();
+        closeMenu();
+        render();
+        box.focus({ preventScroll: true });
+      };
+      $("menu").onclick = () => document.body.classList.add("open");
+      $("shade").onclick = closeMenu;
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeMenu();
+      });
+      function download() {
+        const notes = [
+          "# 我的 SateLink 開發筆記",
+          "離線教學回放 · " + log.length + " / " + steps.length + " 輪",
+        ];
+        log.forEach((r, i) => {
+          const s = steps[i],
+            node = document.createElement("div");
+          node.innerHTML = s.reply(r.choice, r.num);
+          node.querySelectorAll(".note").forEach((t) => t.prepend("\n\n"));
+          node.querySelectorAll("table").forEach((t) => {
+            const rows = Array.from(
+              t.rows,
+              (row) =>
+                "| " +
+                Array.from(row.cells, (c) => c.textContent).join(" | ") +
+                " |",
+            );
+            rows.splice(
+              1,
+              0,
+              "|" + Array.from(t.rows[0].cells, () => " --- |").join(""),
+            );
+            t.replaceWith("\n\n" + rows.join("\n") + "\n\n");
+          });
+          node
+            .querySelectorAll(".console")
+            .forEach((t) =>
+              t.replaceWith(
+                "\n\n~~~\n" + t.querySelector("pre").textContent + "\n~~~\n\n",
+              ),
+            );
+          if (i % 2 === 0) notes.push("## " + chapters[i / 2]);
+          notes.push(
+            "### " + s.question,
+            "我的決定　" + (s.options[r.choice] || r.num + " °C"),
+            "我的提問\n\n" +
+              r.msg
+                .split("\n")
+                .map((x) => "    " + x)
+                .join("\n"),
+            "助教回放\n\n" + node.textContent,
+            "資料來源　" + s.source,
+          );
+        });
+        notes.push(
+          "## 我的反思",
+          reflection.trim()
+            ? reflection
+                .split("\n")
+                .map((x) => "    " + x)
+                .join("\n")
+            : "我改變了什麼決定？哪個數字影響了我？下一次我要怎麼驗證？",
+        );
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob([notes.join("\n\n")], {
+            type: "text/markdown;charset=utf-8",
+          }),
+        );
+        a.download = "SateLink-我的實驗筆記.md";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      $("review").onclick = () => {
+        $("notes").scrollIntoView({ block: "center" });
+        $("notes").focus({ preventScroll: true });
+      };
+      $("save").onclick = $("export").onclick = download;
+      render();
+      if (matchMedia("(pointer:fine)").matches && log.length < steps.length)
+        box.focus({ preventScroll: true });
+    </script>
+  </body>
+</html>

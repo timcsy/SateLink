@@ -13,6 +13,7 @@ jobs:
       - run: tools/build.sh
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - run: node tests/browser.mjs
+      - run: node tests/lab.mjs
       - run: arduino-cli core update-index && arduino-cli core install arduino:avr
       - run: arduino-cli lib install SD@1.3.0
       - run: tools/boards.sh
