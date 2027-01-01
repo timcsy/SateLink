@@ -172,7 +172,53 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
     let mut buckets = std::collections::BTreeMap::new();
     let mut skipped = 0;
     let mut adc_missing = false;
-    for (ordinal, f) in reader.feed(data, true).into_iter().enumerate() {
+    let frames = reader.feed(data, true);
+    let mut catalog = crate::schema::Catalog::default();
+    if let Some(seed) = c.get("schemas") {
+        for bytes in
+            serde_json::from_value::<Vec<Vec<u8>>>(seed.clone()).map_err(|_| "無效的格式檔")?
+        {
+            catalog.learn(&bytes)?;
+        }
+    }
+    let (mut custom, mut pending, mut invalid) = (0, 0, 0);
+    for f in &frames {
+        if f.k == 240 && (f.q != 1 || catalog.learn(&f.p).is_err()) {
+            invalid += 1
+        }
+    }
+    let frames_have_format = frames.iter().any(|f| f.k == 240);
+    let mut seen = std::collections::BTreeSet::new();
+    for (ordinal, f) in frames.into_iter().enumerate() {
+        if *clock.flight.get_or_insert(f.id) != f.id {
+            return Err("請分開不同任務");
+        }
+        if f.k == 240 {
+            continue;
+        }
+        if f.k == 241 {
+            if f.q != 1 {
+                invalid += 1;
+                continue;
+            }
+            if !seen.insert((f.seq, f.ms)) {
+                skipped += 1;
+                continue;
+            }
+            // Custom and fixed packets have independent sequence spaces.
+            let fixed = clock.seq.take();
+            clock.advance(f.id, f.seq, f.ms)?;
+            clock.seq = fixed;
+            match catalog.render(&f.p) {
+                Ok(Some(line)) => {
+                    custom += 1;
+                    buckets.insert((clock.elapsed, ordinal + 1), [None, None, None, Some(line)]);
+                }
+                Ok(None) => pending += 1,
+                Err(()) => invalid += 1,
+            }
+            continue;
+        }
         if !clock.advance(f.id, f.seq, f.ms)? {
             skipped += 1;
             continue;
@@ -189,11 +235,11 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
         };
         let lines = buckets
             .entry(if step == 0 {
-                (clock.elapsed, ordinal)
+                (clock.elapsed, ordinal + 1)
             } else {
                 (clock.elapsed / step * step, 0)
             })
-            .or_insert_with(|| [None, None, None]);
+            .or_insert_with(|| [None, None, None, None]);
         if i == 1 && value.is_none() && f.q & 7 == 1 {
             adc_missing = true;
         }
@@ -222,7 +268,9 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
         let offset = raw.len();
         for (i, line) in lines.iter().enumerate() {
             if let Some(text) = line {
-                counts[i] += 1;
+                if i < 3 {
+                    counts[i] += 1;
+                }
                 raw.push_str(text);
                 if i == 2 {
                     gps.push_str(
@@ -242,13 +290,13 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
             deadline = t + 180000
         }
     }
-    if raw.is_empty() {
+    if raw.is_empty() && pending == 0 && invalid == 0 && !frames_have_format {
         return Err("沒有定位、指定溫度或已校正的 ADC");
     }
     if start < raw.len() {
         parts.push(raw[start..].to_string())
     }
     Ok(
-        json!({"raw":raw,"gps":gps,"timeline":timeline,"parts":parts,"counts":counts,"skipped":skipped,"adc_missing":adc_missing,"errors":reader.errors}),
+        json!({"schemas":catalog.export(),"custom":custom,"pending":pending,"invalid":invalid,"raw":raw,"gps":gps,"timeline":timeline,"parts":parts,"counts":counts,"skipped":skipped,"adc_missing":adc_missing,"errors":reader.errors}),
     )
 }

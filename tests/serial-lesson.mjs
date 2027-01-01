@@ -18,6 +18,16 @@ try {
           if (window.cancelRequest)
             throw new DOMException("Cancelled", "NotFoundError");
           return {
+            writable: window.rejectWrite
+              ? {
+                  getWriter: () => ({
+                    write: async () => {
+                      throw Error("offline");
+                    },
+                    releaseLock: () => {},
+                  }),
+                }
+              : null,
             open: async function (options) {
               if (window.opened) throw Error("Already open");
               window.opened = options.baudRate;
@@ -127,7 +137,9 @@ try {
   );
   assert.equal(await s.textContent("#stats b"), "0");
   await s.evaluate(() =>
-    uart.enqueue(new TextEncoder().encode("31\r\n$Temp,26.31\r\nSENSOR,43,TEMP,NA\r\n")),
+    uart.enqueue(
+      new TextEncoder().encode("31\r\n$Temp,26.31\r\nSENSOR,43,TEMP,NA\r\n"),
+    ),
   );
   await s.waitForFunction(
     () => document.querySelector("#stats b").textContent === "3",
@@ -144,6 +156,35 @@ try {
     );
     assert.equal(await s.textContent("#stats b"), "4");
     assert.match(await s.innerText("#latest"), /26.31 °C/);
+  }
+  // Join one packet late. Feed a partial format frame across two refreshes.
+  const bin = fs.readFileSync("dist/custom.bin");
+  const size = 21 + bin.readUInt16LE(17);
+  const end = size + 16 * (21 + bin.readUInt16LE(size + 17));
+  for (const reject of [false, true]) {
+    await s.evaluate((v) => (window.rejectWrite = v), reject);
+    await s.check("#reportLink");
+    await s.click("#serial");
+    await s.waitForFunction(() => window.opened === 9600);
+    const send = (b) =>
+      s.evaluate((a) => uart.enqueue(new Uint8Array(a)), [...b]);
+    await send(bin.subarray(size, end + 5));
+    await s.waitForFunction(() =>
+      document.querySelector("#msgCount").textContent.includes("等待格式 16"),
+    );
+    await s.waitForFunction(() =>
+      document.querySelector("#linkState").textContent.includes("單向接收"),
+    );
+    await send(bin.subarray(end + 5, end + size));
+    await s.waitForFunction(() =>
+      document.querySelector("#msgCount").textContent.includes("自訂 16"),
+    );
+    assert.match(
+      await s.innerText("#messagePreview"),
+      /Science,26.31,1013.2,65.42/,
+    );
+    await s.click("#serial");
+    await s.waitForFunction(() => window.opened === 0);
   }
   assert.deepEqual(errors, []);
 } finally {

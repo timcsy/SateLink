@@ -12,6 +12,8 @@ dist/encoder 1 >dist/sparse.bin
 dist/encoder 10 >dist/full.bin
 node tests/check.mjs
 node tests/messages.mjs
+c++ -std=c++11 -O2 -Itests/print -Iarduino/SateLink/src tests/print/fixture.cpp -o dist/fixture
+node tests/schema.mjs
 node tools/pack.mjs
 (cd arduino && rm -f ../dist/SateLink-Arduino.zip && zip -qr ../dist/SateLink-Arduino.zip SateLink -x '*/.DS_Store')
 cp dist/SateLink-Arduino.zip dist/SateLink.zip

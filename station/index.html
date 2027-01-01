@@ -232,6 +232,7 @@
     ><button id="serial">連接序列埠</button>
   </nav>
   <p>
+    <small id="linkState" role="status"></small>
     <input type="checkbox" id="reportLink" />
     <label
       for="reportLink"
@@ -245,7 +246,12 @@
   <section id="messageBox">
     <div class="bar">
       <h2>Message · 文字訊息</h2>
+      <button id="customDemo">載入 $Science 範例</button>
       <button id="msgDemo">載入模擬封包</button>
+      <button id="saveFormats" disabled>儲存訊息格式</button>
+      <label>預載格式 <input id="loadFormats" type="file" accept=".json"></label>
+      <button id="clearFormats">清除預載</button>
+      <small id="formatState"></small>
       <button id="msgDownload" disabled>下載 SerialPortRx.log</button>
     </div>
     <div class="bar">
@@ -321,10 +327,34 @@
       convertMessages = await messages(wasmBytes);
     const example = bytes("@MESSAGES@");
     let transcript = "";
+    let seed = [], learned = [];
+    $("saveFormats").onclick = () => save("schemas.json", JSON.stringify(learned));
+    $("clearFormats").onclick = () => {
+      seed = [];
+      $("loadFormats").value = "";
+      $("formatState").textContent = "";
+      showMessages();
+    };
+    $("loadFormats").onchange = async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        if (file.size > 1048576) throw Error();
+        const formats = JSON.parse(await file.text());
+        if (!Array.isArray(formats) || !formats.length) throw Error();
+        convertMessages(example, {schemas: formats});
+        seed = formats;
+        $("formatState").textContent = "已預載 " + seed.length + " 種格式";
+        showMessages();
+      } catch {
+        $("formatState").textContent = "格式檔無效，維持原設定";
+      }
+    };
     function showMessages() {
       const demo = raw === example;
       $("msgCal").disabled = demo;
       $("msgDownload").disabled = true;
+      $("saveFormats").disabled = true;
       $("msgCount").textContent = "";
       transcript = "";
       const preview = $("messagePreview");
@@ -357,8 +387,11 @@
         const report = convertMessages(raw, {
           temp,
           interval: +$("msgRate").value,
+          schemas: seed,
           calibration,
         });
+        learned = report.schemas;
+        $("saveFormats").disabled = !learned.length;
         transcript = report.raw;
         const [temperature, adc, gps] = report.counts;
         $("msgCount").textContent =
@@ -382,7 +415,12 @@
           .slice(-12)
           .join("\n");
         preview.scrollTop = preview.scrollHeight;
-        $("msgDownload").disabled = false;
+        if (learned.length || report.pending || report.invalid)
+          $("msgCount").textContent += " · 自訂 " + report.custom +
+            " · 等待格式 " + report.pending + " · 無效 " + report.invalid;
+        if (report.pending && !transcript)
+          preview.textContent = "等待格式廣播，收到後會回填。也可以預載格式檔。";
+        $("msgDownload").disabled = !transcript;
       } catch (e) {
         preview.textContent =
           e.message + "。可載入模擬封包查看 $Temp、$ADC 與 $GPGGA。";
@@ -391,6 +429,14 @@
     for (const id of ["msgRate", "msgTemp", "msgCal"])
       $(id).oninput = showMessages;
     $("msgDownload").onclick = () => save("SerialPortRx.log", transcript);
+    $("customDemo").onclick = () => {
+      if (recording) return;
+      source = "demo";
+      liveBytes = false;
+      $("format").selectedIndex = 0;
+      $("msgTemp").value = "18";
+      render(bytes("@CUSTOM@"), "AutoMessage / $Science");
+    };
     $("msgDemo").onclick = () => {
       if (recording) return;
       source = "demo";
@@ -843,6 +889,14 @@
         started = false;
       const baudRate = Number($("baud").value);
       $("baud").disabled = true;
+      $("linkState").textContent = "";
+      const receiveOnly = () => {
+        link = null;
+        pending = [];
+        clearInterval(tick);
+        $("reportLink").checked = false;
+        $("linkState").textContent = "無法回報，已切換為單向接收";
+      };
       const update = () => render(buf.slice(0, used), "序列埠　/　" + baudRate);
       $("serial").disabled = true;
       try {
@@ -854,8 +908,14 @@
         recording = started = true;
         $("reportLink").disabled = true;
         if (!text() && $("reportLink").checked) {
-          link = await feedback(wasmBytes);
-          writer = port.writable.getWriter();
+          try {
+            writer = port.writable.getWriter();
+            link = await feedback(wasmBytes);
+          } catch {
+            receiveOnly();
+          }
+        }
+        if (link) {
           startTime = performance.now();
           pending = [];
           tick = setInterval(async () => {
@@ -872,15 +932,14 @@
                 lastSend = writer.write(report);
                 await lastSend;
               }
-            } catch (e) {
-              error = e.message;
-              clearInterval(tick);
+            } catch {
+              receiveOnly();
             } finally {
               lastSend = null;
             }
           }, 500);
         }
-        for (const id of ["early", "late", "msgDemo", "file", "format"])
+        for (const id of ["early", "late", "msgDemo", "customDemo", "file", "format"])
           $(id).disabled = true;
         $("serial").disabled = false;
         $("serial").textContent = "停止接收";
@@ -923,12 +982,13 @@
         $("baud").disabled = false;
         $("serial").disabled = false;
         $("serial").textContent = "連接序列埠";
-        for (const id of ["early", "late", "msgDemo", "file", "format"])
+        for (const id of ["early", "late", "msgDemo", "customDemo", "file", "format"])
           $(id).disabled = false;
         if (error) $("status").textContent = error;
       }
     };
-    if (location.hash === "#messages") $("msgDemo").click();
+    if (location.hash === "#schema") $("customDemo").click();
+    else if (location.hash === "#messages") $("msgDemo").click();
     else $("early").click();
   </script>
 </html>

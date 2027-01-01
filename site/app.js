@@ -92,6 +92,7 @@ $("fields").innerHTML = fields
   )
   .join("");
 const purpose = {
+  AutoMessage: "自訂 $Science 訊息，自動傳送欄位格式並在地面站還原。",
   TelemetryBasic: "從文字切換到單筆二進位，USB 模擬溫度。",
   TelemetryBatch: "分開設定讀取頻率、輸出頻率和組批上限。",
   AdaptiveTemperature: "比較不同差分與自動壓縮策略。",

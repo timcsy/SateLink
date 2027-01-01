@@ -73,7 +73,8 @@ try {
     }
     await visit("tutorial");
     const names = await p.locator("#example option").allTextContents();
-    assert.equal(names.length, 12);
+    assert.equal(names.length, 13);
+    assert(names.includes("AutoMessage"));
     for (const name of names) {
       await p.selectOption("#example", name);
       assert.equal(

@@ -6,6 +6,7 @@ page = page.replace(/import .*client.mjs.*;/, () =>
 );
 for (const [key, file] of Object.entries({
   WASM: "station/target/wasm32-unknown-unknown/release/satelink.wasm",
+  CUSTOM: "dist/custom.bin",
   MESSAGES: "dist/messages.bin",
   EARLY: "dist/sparse.bin",
   LATE: "dist/full.bin",

@@ -12,6 +12,10 @@ fn main() -> io::Result<()> {
             })?;
             let key = match flag.as_str() {
                 "--interval" => "interval",
+                "--schemas" => {
+                    options["schemas"] = serde_json::from_slice(&std::fs::read(value)?)?;
+                    continue;
+                }
                 "--temp" => "temp",
                 "--calibration" => "calibration",
                 _ => return Err(io::Error::new(io::ErrorKind::InvalidInput, flag)),
@@ -41,6 +45,10 @@ fn main() -> io::Result<()> {
         eprintln!(
             "counts={} skipped={} errors={} adc_missing={}",
             report["counts"], report["skipped"], report["errors"], report["adc_missing"]
+        );
+        eprintln!(
+            "custom={} pending={} invalid={}",
+            report["custom"], report["pending"], report["invalid"]
         );
         return io::stdout().write_all(report["raw"].as_str().unwrap().as_bytes());
     }

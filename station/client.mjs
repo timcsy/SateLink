@@ -57,11 +57,11 @@ export async function messages(wasm) {
   } = await WebAssembly.instantiate(wasm);
   const enc = new TextEncoder(),
     dec = new TextDecoder();
-  return (bytes, { interval = 0, temp = 18, calibration = null } = {}) => {
+  return (bytes, { interval = 0, temp = 18, schemas = [], calibration = null } = {}) => {
     if (!(bytes instanceof Uint8Array))
       throw new TypeError("Expected Uint8Array");
     const header = enc.encode(
-      JSON.stringify({ interval, temp, calibration }) + "\n",
+      JSON.stringify({ interval, temp, schemas, calibration }) + "\n",
     );
     const size = bytes.length + header.length,
       ptr = m.input(size);

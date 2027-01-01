@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include <new>
 #include "FastPrint.h"
+#include "AutoSchema.h"
 #include "TemperatureBatch.h"
 #include "SensorStream.h"
 #include "SateLinkSignal.h"
@@ -148,6 +149,41 @@ class Channel {
     }
     return result(decimalWriter_(*out_,value,digits) && !failed_ ? Sent:ShortWrite);
   }
+  AutoSchema *formats_=nullptr;
+  bool custom_=false;
+  template<class T> bool customField(T v) {
+    if (debug_ && !debug_->print(v)) ++debugErrors_;
+    if (!skip_ && !(binary_ ? encode(v) : text(*out_,v))) failed_=true;
+    return !failed_;
+  }
+  bool encode(const char *s) { return formats_->literal(s); }
+  bool encode(char c) { const char s[]={c,0}; return c && encode(s); }
+  template<class T> bool encode(T v) {
+    return formats_->number(v<0 ? 0-uint64_t(v) : uint64_t(v),v<0);
+  }
+  bool customDecimal(double v,int digits) {
+    if (!custom_) return false;
+    if (debug_ && !debug_->print(v,digits)) ++debugErrors_;
+    if (!skip_ && !(binary_ ? formats_->decimal(v,digits) : out_->print(v,digits)!=0)) failed_=true;
+    return !failed_;
+  }
+  bool finishCustom() {
+    custom_=open_=false;
+    if (debug_ && !debug_->println()) ++debugErrors_;
+    if (skip_) return result(Skipped);
+    if (!binary_) return result(out_->println() && !failed_ ? Sent:ShortWrite);
+    return result(failed_ ? BadLine:formats_->send(*out_,flight_,millis()));
+  }
+  bool startCustom(const char *s) {
+    if (!beginLine()) return false;
+    custom_=true;
+    if (binary_) {
+      static AutoSchema storage;
+      if (!formats_) { formats_=&storage; formats_->reset(next_); }
+      formats_->start();
+    }
+    return customField(s);
+  }
   Channel():codec_(*this){}
   Channel(const Channel&)=delete;
   Channel& operator=(const Channel&)=delete;
@@ -160,6 +196,7 @@ class Channel {
   template<class Port> inline __attribute__((always_inline)) bool begin(Port &port,bool binary,Schema schema=SequencedTemperature,uint8_t sensor=18,
              uint32_t flight=1,uint32_t first=1) {
     if (sensor<18 || sensor>20 || open_ || !flush()) return false;
+    formats_=nullptr;
     send_=single<Port>; drain_=nullptr;
     out_=&port; debug_=nullptr; queue_=nullptr;
     decimalWriter_=binary ? nullptr : writeDecimal;
@@ -206,15 +243,35 @@ class Channel {
   uint32_t errors() const { return errors_; }
   uint32_t debugErrors() const { return debugErrors_; }
 
-  inline __attribute__((always_inline)) bool print(const char *s) { return s && field(s); }
-  bool print(unsigned int v) { return field(v); }
-  bool print(unsigned long v) { return field(v); }
-  bool print(int v) { return field(v); }
-  bool print(long v) { return field(v); }
-  bool println(float c,int digits=2) { return decimal(c,digits); }
-  bool println(double c,int digits=2) { return decimal(c,digits); }
-  bool println(int c,int digits=2) { return decimal(double(c),digits); }
+  inline __attribute__((always_inline)) bool print(const char *s) {
+    if (custom_) { if (!s) { failed_=true; return false; } return customField(s); }
+    if (!open_ && s && s[0]=='$' && s[1] && strcmp(s,"$Temp,") && strcmp(s,SATELINK_PREFIX))
+      return startCustom(s);
+    return s && field(s);
+  }
+  bool print(char v) { return custom_ ? customField(v):field(int(v)); }
+  bool print(unsigned int v) { return custom_ ? customField(v):field(v); }
+  bool print(unsigned long v) { return custom_ ? customField(v):field(v); }
+  bool print(int v) { return custom_ ? customField(v):field(v); }
+  bool print(long v) { return custom_ ? customField(v):field(v); }
+  bool print(double v,int digits=2) { return customDecimal(v,digits); }
+  bool println(double v,int digits=2) {
+    if (!custom_) return decimal(v,digits);
+    customDecimal(v,digits); return finishCustom();
+  }
+  bool println(float v,int digits=2) {
+    return custom_ ? println(double(v),digits):decimal(v,digits);
+  }
+  bool println(int v,int digits=2) {
+    if (!custom_) return decimal(double(v),digits);
+    customField(v); return finishCustom();
+  }
+  bool println(long v) { return custom_ ? (customField(v),finishCustom()):decimal(double(v),2); }
+  bool println(unsigned long v) { return custom_ ? (customField(v),finishCustom()):decimal(double(v),2); }
+  bool println(unsigned int v) { return println((unsigned long)v); }
+  bool println() { return custom_ && finishCustom(); }
   bool println(const char *s) {
+    if (custom_) { print(s); return finishCustom(); }
     if (!s) return false;
     if (plain_) {
       open_=false;

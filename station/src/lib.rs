@@ -2,6 +2,7 @@ pub mod columns;
 mod fec;
 pub mod link;
 pub mod messages;
+mod schema;
 pub mod text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
@@ -93,12 +94,18 @@ pub fn process(data: &[u8], mut record: impl FnMut(&Frame, &Frame, bool)) -> Str
     let mut skipped = 0;
     let mut bad = 0;
     let mut unknown = 0;
+    let mut messages = 0;
     let mut s = data;
     while !s.is_empty() {
         if s.len() >= 21 && s.starts_with(b"SL\x01") {
             let n = 21 + u16at(s, 17) as usize;
             if n <= 4096 {
                 if let Some(f) = s.get(..n).and_then(parse) {
+                    if matches!(f.k, 240 | 241) {
+                        messages += 1;
+                        s = &s[n..];
+                        continue;
+                    }
                     let key = (f.id, f.seq);
                     if let Some(old) = index.get(&key) {
                         let old: &Frame = old;
@@ -181,7 +188,8 @@ pub fn process(data: &[u8], mut record: impl FnMut(&Frame, &Frame, bool)) -> Str
     }
     rows.sort();
     let mut out = format!(
-        "#status,{direct},{skipped},{bad},{unknown},{}\n",
+        "#status,{},{skipped},{bad},{unknown},{}\n",
+        direct + messages,
         order.len() - direct
     );
     for (id, t, k) in events {

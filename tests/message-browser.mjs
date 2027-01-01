@@ -48,6 +48,31 @@ try {
   assert(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
+  await p.click("#customDemo");
+  assert.match(await p.innerText("#messagePreview"), /Science,26.31,1013.2,65.42/);
+  await p.setInputFiles("#file", "dist/custom.bin");
+  await p.waitForFunction(() =>
+    document.querySelector("#msgCount").textContent.includes("自訂 160"),
+  );
+  const custom = "$Science,26.31,1013.2,65.42\r\n".repeat(160);
+  assert.equal((await save("msgDownload")).toString(), custom);
+  const buffer = await save("saveFormats");
+  await p.setInputFiles("#file", "dist/bare.bin");
+  await p.waitForFunction(() =>
+    document.querySelector("#msgCount").textContent.includes("等待格式 160"),
+  );
+  assert(await p.isDisabled("#msgDownload"));
+  await p.setInputFiles("#loadFormats", {
+    name: "schemas.json",
+    mimeType: "application/json",
+    buffer,
+  });
+  await p.waitForFunction(
+    () => !document.querySelector("#msgDownload").disabled,
+  );
+  assert.equal((await save("msgDownload")).toString(), custom);
+  await p.click("#clearFormats");
+  assert(await p.isDisabled("#msgDownload"));
   await p.selectOption("#format", { index: 1 });
   assert(await p.isDisabled("#msgDownload"));
   assert.deepEqual(errors, []);

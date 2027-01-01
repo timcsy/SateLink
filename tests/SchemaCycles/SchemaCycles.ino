@@ -1,0 +1,39 @@
+// Teensy 4.1 only. Keep UART waiting out of the measurement.
+#include <SateLink.h>
+struct Sink : Print {
+  uint32_t bytes=0;
+  volatile uint32_t check=0;
+  using Print::write;
+  size_t write(uint8_t b) override {
+    ++bytes;
+    check=check*33+b;
+    return 1;
+  }
+} sink;
+void measure(bool binary) {
+  Telemetry.begin(sink,binary);
+  sink.bytes=0;
+  const uint32_t start=ARM_DWT_CYCCNT;
+  for (int i=0;i<10000;++i) {
+    Telemetry.print("$Science,");
+    Telemetry.print(26.31f+(i%100)*0.01f,2);
+    Telemetry.print(",");
+    Telemetry.print(1013.2f,1);
+    Telemetry.print(",");
+    Telemetry.println(65.42f,2);
+  }
+  uint32_t cycles=ARM_DWT_CYCCNT-start;
+  Serial.printf("binary=%d cycles/line=%.2f bytes/line=%.2f errors=%lu\r\n",
+    binary,cycles/10000.,sink.bytes/10000.,(unsigned long)Telemetry.errors());
+}
+void setup() {
+  Serial.begin(115200);
+  while (!Serial && millis()<5000) {}
+  ARM_DEMCR |= ARM_DEMCR_TRCENA;
+  ARM_DWT_CTRL |= ARM_DWT_CTRL_CYCCNTENA;
+}
+void loop() {
+  measure(false);
+  measure(true);
+  delay(3000);
+}

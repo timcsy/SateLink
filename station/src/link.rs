@@ -155,6 +155,9 @@ impl Feedback {
             self.total = 0
         }
         self.total += f.raw.len() as u64;
+        if matches!(f.k, 240 | 241) {
+            return;
+        }
         let k = (f.id, f.seq);
         if self.index.contains_key(&k) {
             return;
