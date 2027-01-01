@@ -1,5 +1,5 @@
-# SateLink 0.9
+# SateLink 0.10
 
-Implement selective repeat for missing event batches.
+Reserve positioning bandwidth and add hybrid fallback.
 
 Reconstructed development snapshot with generic identifiers and examples. The original revision is recorded in the commit trailer.
