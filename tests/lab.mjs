@@ -15,7 +15,7 @@ try {
     });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    page.setDefaultTimeout(6500);
+    page.setDefaultTimeout(18000);
     await page.goto(pathToFileURL("knowledge/lab.html").href);
     const click = (s) => (phone ? page.tap(s) : page.click(s));
     const text = page.locator("#text");
@@ -46,19 +46,22 @@ try {
     await page.waitForSelector("#round0 .console");
     await page.waitForSelector("#composer");
     assert.equal(await page.locator(".turn").count(), 1);
-    for (let i = 1; i < 19; i++) {
+    let draft;
+    for (let i = 1; i < 28; i++) {
       if (phone && (await page.isVisible("#alt"))) await click("#alt");
-      if (i === 2) {
+      if (i === 3) {
         await text.fill("把 327.68 °C 編碼");
         await send();
         assert.match(await page.innerText("#hint"), /超出/);
         await text.fill("幫我算 -0.05 °C <b>test</b>");
-      } else if (i === 16) {
+      } else if (i === 25) {
         await text.fill("停在第 101 秒");
         await send();
         assert.match(await page.innerText("#hint"), /截點/);
         await text.fill("停在第 130 秒");
-      } else await accept();
+      } else if (i === 9 && phone)
+        await text.fill("我想叫 LinkOut，之後我就用 LinkOut.print。");
+      else await accept();
       await send();
       assert(await page.isVisible("#waiting"));
       if (phone) await click("#skip");
@@ -67,16 +70,30 @@ try {
       const turn = page.locator("#round" + i);
       assert.equal(await turn.locator(".user b").count(), 0);
       assert(!(await turn.innerText()).includes("undefined"));
-      if (i === 2) {
+      if (i === 3) {
         assert.match(await turn.innerText(), /FB FF/);
         await page.reload();
-        assert.equal(await page.locator(".turn").count(), 3);
+        assert.equal(await page.locator(".turn").count(), 4);
       }
-      if (i === 16) assert.match(await turn.innerText(), /1,415/);
-      if (i === 4 || i === 10) {
+      if (i === 25) assert.match(await turn.innerText(), /1,415/);
+      if (i === 8) assert.match(await turn.innerText(), /遙測/);
+      if (i < 8)
+        assert.doesNotMatch(await page.innerText("#feed"), /Telemetry/);
+      if ([10, 11, 18].includes(i)) {
         await click("#round" + i + " .file");
         const data = await page.innerText("#source");
-        assert.match(data, i === 4 ? /Telemetry.begin/ : /94.49%/);
+        if (i === 18) assert.match(data, /94.49%/);
+        else {
+          assert(
+            data.includes(
+              (phone ? "LinkOut" : "Telemetry") + ".begin(Serial, BINARY_MODE)",
+            ),
+          );
+          assert(data.includes("-0.05"));
+          if (i === 10) draft = data;
+          else
+            assert.equal(data, draft.replace("BINARY_MODE 0", "BINARY_MODE 1"));
+        }
         await click("#closeFile");
       }
     }

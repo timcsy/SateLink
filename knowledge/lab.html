@@ -1047,30 +1047,8 @@
           "我想保留原本的 print 呼叫，直接在數字變成字串前拿到它。",
         avr,
       );
-      lesson(
-        "要保留 print，又想少做一次轉換。",
-        ["在 print 時取值", "先放棄易讀性"],
-        [
-          "可以在 print 收到數字時就取值，讓我只改一個開關嗎？",
-          "我要最快的方案。不過能不能也列出保留 print 的成本？",
-        ],
-        (i) =>
-          (i
-            ? "速度優先可以保留定點路徑。"
-            : "可以。讓函式庫在收到數字時直接編碼，文字模式仍照原本方式輸出。") +
-          term(
-            "Arduino　/　TelemetryBasic.ino",
-            '<em>Telemetry.begin(Serial, true);</em>\nTelemetry.print("SENSOR,");\nTelemetry.print(42UL);\nTelemetry.print(",TEMP,");\nTelemetry.println(26.31, 2);',
-          ) +
-          table(
-            "路徑|CPU 週期",
-            "0.3 Telemetry|4,021",
-            "0.4 Telemetry|3,325",
-            "直接定點|1,796",
-          ) +
-          "true 開啟二進位。接收端也要獨立切換，否則會把位元組當成亂碼。這套轉換只認得已約定的欄位順序。",
-        avr + " 另見 experiments/avr.csv。",
-      );
+      // Binary comparison uses the chosen name and reading below.
+      lesson("", [], [], null, avr + " 另見 experiments/avr.csv。");
       lesson(
         "五筆資料要省頻寬，先做哪一件？",
         ["先研究差分", "先共用標頭"],
@@ -1392,7 +1370,7 @@
       const box = $("text"),
         feed = $("feed"),
         thread = $("thread");
-      const key = "satelink.workbench.v1";
+      const key = "satelink.workbench.v2";
       const escape = (s) =>
         s
           .replaceAll("&", "&amp;")
@@ -1420,8 +1398,6 @@ void loop() {
   delay(1000);
 }
 `;
-      const sketch =
-        '// Requires SateLink 0.18. Synthetic input.\n#include <SateLink.h>\n#define BINARY_MODE 1\nuint32_t seq=42;\nvoid setup(){\n  Serial.begin(115200);\n  Telemetry.begin(Serial,BINARY_MODE);\n}\nvoid loop(){\n  Telemetry.print("SENSOR,");\n  Telemetry.print(seq++);\n  Telemetry.print(",TEMP,");\n  Telemetry.println(26.31,2);\n  delay(1000);\n}\n';
       steps.unshift({
         hints: [
           "我有一塊 Arduino，現在只會印溫度。想把資料傳到另一台電腦記錄，先幫我做個最簡單能跑的版本。",
@@ -1511,6 +1487,490 @@ void loop() {
         [/顯示/, /翻轉/],
         [/永久/, /復訊/],
       ];
+      // Keep the original experiment IDs stable when conversations are inserted.
+      steps.forEach((s, i) => (s.id = i));
+      function before(id, key, plan, hints, reply, source, makeFile) {
+        const pos = steps.findIndex((s) => s.id === id);
+        steps.splice(pos, 0, { id: key, hints, reply, source, makeFile });
+        plans.splice(pos, 0, plan);
+        choices.splice(
+          pos,
+          0,
+          hints.map((_, i) => i),
+        );
+        intent.splice(pos, 0, null);
+      }
+      const paragraph = (text) => "<p>" + text + "</p>";
+      const code = (title, text) => term(title, escape(text));
+      function prior(id) {
+        return log[steps.findIndex((s) => s.id === id)];
+      }
+      function interfaceName() {
+        return prior("name")?.alias || "Telemetry";
+      }
+      function reading() {
+        return prior(2)?.num || "26.31";
+      }
+      const wrapSource =
+        "當前草稿 · 只用 Arduino 內建的 Serial。模擬輸入每三秒重播一次。";
+      before(
+        2,
+        "size",
+        ["讀取 probe.ino", "計算每行實際長度", "wire-budget.txt"],
+        [
+          "現在電腦能看懂了。但我後面還想接好幾顆感測器，這樣一直傳文字會不會塞住？先幫我算一下，不要急著改。",
+        ],
+        () =>
+          paragraph(
+            "我把換行也算進去了。你看，畫面上我們只關心 26.31，線上卻要把前面的字母和逗號再送一次。先拿第 42 筆做基準，假設每個字元都是一個 ASCII 位元組。",
+          ) +
+          code(
+            "probe.ino · 線上實際內容",
+            "PROBE,42,TEMP,26.31\\r\\n\n────── ── ───── ───── ────\n標頭 6 + 序號 2 + ,TEMP, 6 + 值 5 + 換行 2",
+          ) +
+          paragraph(
+            "合計 21 B。現在每秒一筆還很輕鬆。假設下一顆感測器每秒要傳 50 筆，就算每行都這麼短，也要 1,050 B/s。如果無線鏈路每秒只能送 384 B，每秒就會多積 666 B。加大緩衝只能晚一點塞滿。",
+          ) +
+          paragraph(
+            "我想先把數字本身換一種寫法試試。譬如雙方都知道溫度有兩位小數，能不能只送一個整數？先確定接收端還原得回來，再看整包能省多少。原本能用眼睛讀的版本我會留著，方便對照。",
+          ),
+        "以第 42 筆的字串逐字計算。50 Hz 與 384 B/s 是容量試算，非實測。",
+      );
+      before(
+        3,
+        "frame",
+        ["檢查欄位配置", "核算封包成本", "layout.txt"],
+        [
+          "等一下，我剛剛那一整行還有序號和 NA。現在溫度只要兩個 bytes，其他東西跑去哪裡了？",
+        ],
+        () =>
+          paragraph(
+            "還在。剛才只算了溫度欄位。如果我只丟那兩個位元組過去，接收端連這是第幾筆都不知道。尤其剛剛那個 NA 不能再消失，所以我把「值是否有效」另外留一個位置。",
+          ) +
+          code(
+            "第一版封包 · SL v1",
+            "開頭、版本、種類、品質     5 B\n工作階段、序號、取樣時間  12 B\n資料長度與感測器編號       3 B\n溫度值                    2 B\n檢查碼                    2 B",
+          ) +
+          paragraph(
+            "我重算了一次，結果有點尷尬。這樣一包是 24 B，比剛才那行 21 B 還多 3 B。新加的取樣時間可以讓晚到的資料排回正確位置，檢查碼能幫忙發現傳壞的資料。要公平比較，這些功能也得算進文字版。",
+          ) +
+          paragraph(
+            "我先保留這些欄位。後面可以讓好幾筆共用同一份開頭。眼前比較麻煩的是，換成這個格式之後，你每次寫感測程式都得自己處理位元組嗎？",
+          ),
+        "arduino/SateLink/src/SateLinkText.h · temperature() 的 24 B 配置，單筆溫度示例。",
+      );
+      before(
+        4,
+        "helper",
+        ["抽出重複的輸出程式", "保留原本的文字行", "probe.ino"],
+        [
+          "那先不要讓我每次自己拆 bytes。可不可以把麻煩的東西藏在一個函式裡面？我在 loop 裡面只想寫這次量到什麼。",
+        ],
+        () =>
+          paragraph(
+            "可以。我先讓 loop 只負責提供三件事：第幾筆、有沒有讀到、讀到多少。上一版已經有 sendReading，我會把三次寫死的呼叫改成同一行，把測試值和輸出分開。先不碰傳輸格式，這樣有差異時才知道是哪次改動造成的。",
+          ) +
+          code(
+            "probe.ino · loop()",
+            "const float values[] = {" +
+              reading() +
+              ", 0, 0};\nconst bool ok[] = {true, false, true};\n\nsendReading(42 + i, ok[i], values[i]);",
+          ) +
+          paragraph(
+            "第 43 和 44 筆現在都傳入數字 0，可是 ok 一個是 false、一個是 true。原來的函式仍會分別印出 NA 和 0.00。這個改動不會把數字轉成字串再拆回來，因為函式收到的 value 本來就是數字。",
+          ) +
+          paragraph(
+            "如果只做溫度，我會停在這裡。缺點是換成氣壓或三軸資料，就得另外約定一組參數。你之前說想保留原本組文字的方式，這個版本還沒做到。",
+          ),
+        wrapSource,
+        () =>
+          prototype.split("void loop()")[0] +
+          "void loop() {\n  const float values[] = {" +
+          reading() +
+          ", 0, 0};\n  const bool ok[] = {true, false, true};\n  for (int i=0;i<3;i++) {\n    sendReading(42+i, ok[i], values[i]);\n    delay(1000);\n  }\n}\n",
+      );
+      before(
+        4,
+        "intercept",
+        ["追蹤每次 print 的輸入", "比對字串與數字的流向", "print-trace.txt"],
+        [
+          "可是這樣我還是得記 sendReading 的參數。我想自己決定一行長什麼樣子。能不能跟 Serial.print 一樣寫，只換最前面那個名字？",
+        ],
+        () =>
+          paragraph(
+            "可以。你說的「只換最前面」剛好給了我一個做法。看一下你原本這四行，注意右邊傳進去的是什麼。",
+          ) +
+          code(
+            "probe.ino · 原來的呼叫",
+            'Serial.print("PROBE,");    // 固定字串\nSerial.print(seq);         // 整數\nSerial.print(",TEMP,");    // 固定字串\nSerial.println(value, 2);  // 數字，兩位小數',
+          ) +
+          paragraph(
+            "在第二行，程式手上還有整數 42。等到 Serial 把它印成字元 4 和 2，我們才去讀回來，就走了上次最慢的那條路。第四行的溫度也一樣。",
+          ) +
+          paragraph(
+            "所以我想在 Serial 前面放一個也懂 print 的物件。你可以把它想成一個暫時收齊這一行的地方。文字模式就把呼叫轉給 Serial；二進位模式先認標頭，收下序號，確認欄位名，最後遇到 println 才組成一包。",
+          ) +
+          paragraph(
+            "有一個限制要先說清楚。要是你把 TEMP 改成 PRESS，我們還不知道單位、精度和範圍。我會讓這種不認得的組合報錯，免得氣壓被當成溫度送出去。",
+          ),
+        "arduino/SateLink/src/FastPrint.h · 依序接收已約定的文字與數值。",
+      );
+      before(
+        4,
+        "proposal",
+        ["對照原本的四行程式", "試寫兩種呼叫方式", "names.txt"],
+        [
+          "這樣好像真的可以。那如果我把這段獨立出來，讓同學也能用，你會怎麼取名字？我希望一看就知道這幾行在做什麼。",
+        ],
+        () =>
+          paragraph(
+            "我先把它放回你的程式裡念一次。假設明天同學接手，只看到這兩種寫法，你覺得他會以為資料送去哪裡？",
+          ) +
+          code("同一行的兩種草稿", "Radio.print(seq);\nTelemetry.print(seq);") +
+          paragraph(
+            "Radio 比較短，我第一眼會以為它直接控制無線電。可是我們目前連電台都還沒接，剛才的三筆資料是透過 USB 傳到電腦的。以後拿它重播檔案，叫 Radio 就有點奇怪了。",
+          ) +
+          paragraph(
+            "我比較喜歡 Telemetry。這個字是「遙測」，意思是把別處量到的數據傳回來。今天走 USB，明天換無線電，這行做的事都一樣。至於同學在 Arduino IDE 裡要安裝的整套工具，我會叫它 SateLink。",
+          ) +
+          paragraph(
+            "這裡還沒動到你的 probe.ino。你可以選 Telemetry，也可以留下短一點的 Radio，或用 LinkOut。選好後我再把那四行換掉，拿第 43 筆來驗。",
+          ),
+        "命名討論 · 這兩行是備選寫法，不會同時送兩次。",
+      );
+      before(
+        4,
+        "name",
+        ["整理公開介面", "確認草稿裡的呼叫名稱", "interface.txt"],
+        [
+          "這個做法我喜歡。我想把它做成大家都可以用的 Arduino 函式庫。函式庫就叫 SateLink，前面那個名字叫 Telemetry 好了。你把我以後要寫的樣子列出來。",
+          "函式庫叫 SateLink，但程式裡我想寫 Radio.print。先用 Radio 當我自己的名字，看看程式會長怎樣。",
+        ],
+        (i, n, r) => {
+          const name = r.alias;
+          return (
+            paragraph(
+              "好。SateLink 是安裝到 Arduino IDE 的那包程式。" +
+                name +
+                " 是你在草稿裡實際叫用的那個物件。這兩個名字有不同的工作，就像你把程式庫裝好，還得告訴程式資料要往哪裡送。",
+            ) +
+            paragraph(
+              name === "Telemetry"
+                ? "我會用它當預設物件名。"
+                : "函式庫裡預設的名字是 Telemetry。你的草稿會用一行別名，讓 " +
+                    name +
+                    " 指向同一個物件，不用再多開一條通道。",
+            ) +
+            code(
+              "先看介面 · 同一筆資料",
+              "Serial.print(seq);        // 原本\n" +
+                name +
+                ".print(seq);     // 換成你的介面\n\n" +
+                name +
+                ".begin(Serial, false);",
+            ) +
+            paragraph(
+              "最後一行會放進 setup。第一個參數 Serial 指定實際出口；第二個參數 false 表示先送文字。原本的 Serial.begin(115200) 仍負責設定連線速度，這兩個 begin 各管一件事。",
+            ) +
+            paragraph(
+              "我會先用跟剛才一樣的三筆資料驗收。如果改完連文字都長得不一樣，就先停下來查；文字對得上，再把 false 換成 true。",
+            )
+          );
+        },
+        "介面草案 · 可在提問中使用 Telemetry、Radio 或 LinkOut。",
+      );
+      function buildSketch(name, n, binary) {
+        const alias =
+          name === "Telemetry" ? "" : "auto &" + name + " = Telemetry;\n";
+        return (
+          '// Requires SateLink 0.18. Three synthetic readings.\n#define SATELINK_PREFIX "PROBE,"\n#include <SateLink.h>\n#define BINARY_MODE ' +
+          Number(binary) +
+          "\n" +
+          alias +
+          "void setup() {\n  Serial.begin(115200);\n  " +
+          name +
+          ".begin(Serial, BINARY_MODE);\n}\n" +
+          "void sendReading(uint32_t seq, bool ok, float value) {\n  " +
+          name +
+          '.print("PROBE,");\n  ' +
+          name +
+          ".print(seq);\n  " +
+          name +
+          '.print(",TEMP,");\n  if (ok) ' +
+          name +
+          ".println(value, 2);\n  else " +
+          name +
+          '.println("NA");\n}\n' +
+          "void loop() {\n  sendReading(42, true, " +
+          n +
+          ");\n  delay(1000);\n  sendReading(43, false, 0);\n  delay(1000);\n  sendReading(44, true, 0);\n  delay(1000);\n}\n"
+        );
+      }
+      before(
+        4,
+        "text",
+        ["接上 Serial", "檢查序號和漏值", "probe.ino"],
+        [
+          "好，先別開二進位。把我原本那幾行跟改過的放在一起，我想確認之後真的只要改一個開關。",
+        ],
+        () => {
+          const name = interfaceName();
+          return (
+            paragraph(
+              "我把輸出集中在同一份 probe.ino。為了跟最初的文字紀錄對得上，我在引入函式庫之前指定標頭 PROBE,，否則通用範例預設用的是 SENSOR,。",
+            ) +
+            code(
+              "probe.ino · setup 之前",
+              '#define SATELINK_PREFIX "PROBE,"\n#include <SateLink.h>\n#define BINARY_MODE 0' +
+                (name === "Telemetry"
+                  ? ""
+                  : "\nauto &" + name + " = Telemetry;"),
+            ) +
+            '<div class="diff"><del>− Serial.println(value, 2);</del><ins>+ ' +
+            name +
+            ".println(value, 2);</ins></div>" +
+            paragraph(
+              "上面的 0 會傳給 " +
+                name +
+                ".begin(Serial, BINARY_MODE)。我保留了你拿來驗證的 " +
+                reading() +
+                " °C，讓第一筆用這個數字。另外兩筆仍是一次讀取失敗和一次真正的零度。",
+            ) +
+            code(
+              "依草稿預期的序列輸出",
+              "PROBE,42,TEMP," +
+                reading() +
+                "\nPROBE,43,TEMP,NA\nPROBE,44,TEMP,0.00",
+            ) +
+            paragraph(
+              "這是文字路徑。下一份草稿只改開關。接收端也要切成二進位解碼，否則一般序列監控視窗會把位元組當文字，畫面看起來就像壞掉了。",
+            )
+          );
+        },
+        "Arduino 草稿 · 需要 SateLink 0.18。輸出為預期格式。",
+        () => buildSketch(interfaceName(), reading(), false),
+      );
+      function revise(id, hint, lead, tail) {
+        const step = steps.find((s) => s.id === id),
+          original = step.reply;
+        if (hint) step.hints[0] = hint;
+        step.reply = (i, n, r) =>
+          paragraph(typeof lead === "function" ? lead(i, n) : lead) +
+          original(i, n, r) +
+          (tail
+            ? paragraph(typeof tail === "function" ? tail(i, n) : tail)
+            : "");
+      }
+      revise(
+        0,
+        null,
+        "我打開 probe.ino 看了一下。現在每一秒印出的都是 26.31。假如電腦存下兩行相同的 26.31，隔天打開檔案，你沒辦法知道它們是連續兩秒的讀數，還是中間斷了十分鐘。",
+        "先別急著接真的感測器。我把這三筆寫成能重播的小草稿，你可以打開檔案看 sendReading 收到的 ok。問題出在函式裡的 else，我讓它在失敗時也印了 0.00。",
+      );
+      revise(
+        1,
+        null,
+        "我想留住剛才出錯的第 43 筆當測試。以後無論換什麼傳輸方式，讀回來都得看得出第 43 筆失敗、第 44 筆有效。這兩筆先固定住，才不會改了程式也改了答案。",
+        "還有個細節：電腦讀到 NA 要先記下失敗狀態，再決定怎麼畫圖。要是匯入時把空值一律填零，剛修好的問題就會在接收端重現。",
+      );
+      revise(
+        2,
+        null,
+        (_, n) =>
+          "我先把 " +
+          n +
+          " °C 當成兩邊都知道的答案。假設接收端知道這是一筆溫度，單位是攝氏度，每一格代表 0.01 °C，就可以把小數點的位置當成約定，不必跟著每一筆資料傳送。",
+        (_, n) =>
+          "我還會加一筆負數測試。例如 −0.05 °C 量化後是 −5，送出去是 FB FF。如果地面站忘了處理正負號，就會顯示成 655.31 °C。只測室溫，這個錯誤可能一直看不出來。",
+      );
+      revise(
+        3,
+        "我不想每次換成二進位都要整個重寫。能不能讓我先照原本的方式把一行印完，你再自動幫我轉？也幫我看看這樣會不會慢很多。",
+        "我先試最少動到你程式的做法。把原本要印到序列埠的字收進緩衝區，等換行再拆欄位、找出序號和溫度，交給二進位編碼器。這條路確實能工作。",
+        "這幾個數字來自同一顆模擬 Uno，都是編完寫到記憶體為止。16,277 ÷ 7,447 約 2.19，光是編碼就花了原本兩倍多的週期。值得追的是多出來的那段工作：26.31 先變成五個字元，接著又被拆回數字。",
+      );
+      const binaryStep = steps.find((s) => s.id === 4);
+      binaryStep.hints = [
+        "好，現在幫我切成二進位。舊的三筆資料要保留，尤其不能又把 NA 當成 0。然後剛剛慢兩倍的問題有解決嗎？",
+      ];
+      binaryStep.makeFile = () => buildSketch(interfaceName(), reading(), true);
+      const binaryIndex = steps.indexOf(binaryStep);
+      plans[binaryIndex] = [
+        "切換輸出格式",
+        "比對品質旗標和編碼成本",
+        "probe.ino",
+      ];
+      choices[binaryIndex] = [0];
+      intent[binaryIndex] = null;
+      binaryStep.reply = () =>
+        paragraph(
+          "我把兩份草稿逐行比過。你寫的 " +
+            interfaceName() +
+            ".print 和 println 全部保留，實際只差這一行。",
+        ) +
+        '<div class="diff"><del>− #define BINARY_MODE 0</del><ins>+ #define BINARY_MODE 1</ins></div>' +
+        paragraph(
+          "接收端先切到二進位，拆出品質旗標和溫度欄位。下面只列出這兩個欄位，數值用十六進位顯示。你可以對照最初的三筆紀錄。",
+        ) +
+        code(
+          "解碼預期 · 序號 / 旗標 / 溫度位元組 / 結果",
+          "42    01    " +
+            encode(reading()).hex +
+            "    " +
+            reading() +
+            " °C\n43    04    00 00    NA\n44    01    00 00    0.00 °C",
+        ) +
+        paragraph(
+          "看最後兩行。溫度欄都是 00 00，差別在旗標。先看見 04 就保留失敗狀態，不拿那兩個零去算平均值。",
+        ) +
+        paragraph(
+          "至於速度，我拿固定的 26.31 °C 基準來比，免得連測試資料都跟著換了。這裡用函式庫預設物件名 Telemetry 標示記錄。",
+        ) +
+        table(
+          "Uno 記憶體輸出|CPU 週期",
+          "組完字串再轉|16,277",
+          "原生文字|7,447",
+          "Telemetry 0.3|4,021",
+          "Telemetry 0.4|3,325",
+          "直接定點|1,796",
+        ) +
+        paragraph(
+          "這次比先組字串再轉少了約八成的週期。直接送整數還是更快，但目前我會保留你要的 print 寫法。接下來還有一筆帳沒算完：那個 24 B 的封包，只有 2 B 是溫度。",
+        );
+      revise(
+        5,
+        "剛才你說一包裡只有兩個 bytes 是溫度，那幹嘛每次都把前面那些東西再送一次？能不能先湊五筆，有變化再送差值？",
+        "可以，這裡其實有兩個改動。我先把五筆放進同一包，值全部照原樣保留。再拿同一組資料，讓第二筆開始只記和前一筆差多少。這樣才知道省下來的空間究竟是哪個改動帶來的。",
+        "總共省了 82 B，其中 78 B 在共用標頭時就已經省到了。這個例子如果只能做一件事，我會先做組批。只是現在第一筆要先放在記憶體裡等其他四筆到齊。",
+      );
+      revise(
+        6,
+        "既然省這麼多，那一次放 16 筆呢？不過我希望電腦最慢五秒內要看得到第一筆。",
+        "先照你現在每秒量一次來排時間。第一筆在第 0 秒來，第 1 秒才有第二筆。等到第 5 秒，手上其實也只有六筆。這會限制每批能放幾筆。",
+        "這裡的檔案大小來自三個溫度來源各 1,801 筆。它能告訴我們等滿的好處，不能保證最後一刻來得及發送。若留一秒給排隊和傳輸，這版我會先試最多五筆、四秒就送。",
+      );
+      revise(
+        7,
+        "那如果我還要加 GPS、高度、氣壓、加速度和陀螺儀呢？GPS 一秒一次就好，但我怕一瞬間的振動被漏掉。你會怎麼改？",
+        "現在程式最後那行 delay(1000) 會擋住所有感測器。就算加速度計能每秒量 50 次，程式睡著時它也拿不到下一筆。我會先把這行拿掉，讓每個來源自己記著下一次到期時間。",
+        "同樣八筆，加速度只要等 0.14 秒，GPS 卻要等七秒。所以每路可以有自己的批長和時限。即使下行只能送其中一部分，本機的紀錄也不跟著降頻。",
+      );
+      revise(
+        8,
+        "好，先把原始資料留著。幫我試著把下行壓小一點，但我要能確認解出來的每一筆都沒變。",
+        "我想先用一小段數字確認方向。假設高度連續量到 100、103、106、109，差值是 3、3、3。再算一次差值，只剩 0、0。這是二階差分。要還原，還得留下起始值和第一個差值。",
+        "這個方法遇到亂跳的振動不一定省。每一批都連同起始值、時間與描述格式的成本一起算，選更短的寫法。把五路 AUTO 的 1,131,160 B 除以 1,800 秒，平均仍約 628 B/s。最初假設的 384 B/s 還是裝不下。",
+      );
+      before(
+        9,
+        "priority",
+        ["比較排隊順序", "核對接收端最後一個位置", "schedule.csv"],
+        [
+          "這樣就算壓過還是送不完。能不能至少讓我一直知道裝置在哪裡，振動發生時再優先送那幾秒？",
+        ],
+        () =>
+          paragraph(
+            "我會把「要不要量」和「現在先傳誰」拆開。本機繼續照原頻率寫入，輪到無線電有空時，才從等待發送的資料中挑。否則一個來源只要量得夠快，就會一直占著隊伍前面。",
+          ) +
+          paragraph(
+            "先把掉包關掉，只給每秒 384 B。這樣任何缺口都不能怪訊號不好。我比較了誰先到誰先送，和優先送定位、事件期間提高三軸資料順位這兩種做法。",
+          ) +
+          table(
+            "30 分鐘模擬|定位收到|事件收到|五路合計",
+            "先到先送|64.89%|59.38%|61.80%",
+            "依重要性排隊|100%|67.50%|61.95%",
+          ) +
+          paragraph(
+            "總接收比例只多了 0.15 個百分點，但定位已經從不到三分之二變成全數收到。這代表同樣的空間拿去放了不同的資料。現在只剩一個很強的假設：電台始終有機會把隊首那一包送出去。",
+          ),
+        "replay/schedule.csv · 384 B/s，0% 隨機掉包，三個 15 秒事件。",
+      );
+      revise(
+        9,
+        "我剛想到，如果真的振動時剛好整段沒訊號呢？比如斷了 20 秒。多送一點可以修復的資料有沒有用？",
+        "我把測試縮成四分鐘，方便只看一次事件。觸發前五秒和後十五秒，兩路運動資料每秒共 75 筆，合計 1,500 筆。這次通道是 768 B/s、平時掉包 10%，再讓兩個方向一起斷掉 20 秒。",
+        "XOR 的做法是另外送一包由其他幾包算出來的校驗資料。假設原本只丟了一包，接收端就有機會反推出來。這次真正的問題是那二十秒內根本沒有通路，再好的排隊策略也不能把資料送過去。",
+      );
+      revise(
+        10,
+        "等一下，之前我們不是說本機有存完整的嗎？那就等有訊號再傳啊。可是這樣後來補到的資料，圖會不會整個亂掉？",
+        "你說的本機紀錄正好派上用場。剛才接收畫面是空白，感測器其實一直在量。我會讓發送端記下事件時間，復訊後從本機找出那段資料，接收端另外記下收到的時間。",
+        "這次終於補得回來了。不過發送端是把整段再讀一次，裡頭也有對方已經收過的資料。回補占用的那段時間，新產生的定位還在排隊。",
+      );
+      revise(
+        11,
+        "可是這樣不就一直送重複的？電腦明明知道自己少哪幾包，讓它回去跟裝置說就好了吧？",
+        "可以。先讓發送端列出這段事件有哪些批次。電腦收到清單後才知道要等到哪一包，否則連最後一包不見了都可能察覺不到。接著只回傳缺少的位置。",
+        "這張表換成 36 組通道條件的平均，所以不能直接拿上一張的 94.49% 當起點。可以比較同一列測試裡多送了多少重複資料。",
+      );
+      revise(
+        12,
+        "等等，現在很多東西都靠電腦回報。要是我收得到它，它卻完全聽不到我呢？可以不要一失去回報就整個停掉嗎？",
+        "我把反向掉包率拉到 100%，下行照樣有機會送達。這和剛才雙向一起消失不一樣。如果裝置繼續等缺件清單，即使天線現在送得出去，也沒有新的補傳指令。",
+        "有回報時照缺件清單送，等不到時就改用保守速率，預留定位的傳輸空間，並且主動補重要資料。這裡自適應冗餘的意思，是視事件壓力調整額外保護量。接下來要決定的，是那份額外空間要放什麼。",
+      );
+      revise(
+        13,
+        "如果我根本不知道對方丟的是哪一包，送副本很像在猜。有沒有辦法讓後面補的每一包，都可能幫到不同的人？",
+        "可以把同一批原始資料做成好幾種組合。假設兩台電腦分別少了 A 和 B。再送一次 A 只能幫到其中一台。但如果補送 A 和 B 做逐位互斥或的結果，兩台就能各自拿手上的那份算回另一份。",
+        "固定分組把資料切成互不重疊的小組，滑動視窗則會讓新舊樣本一起參與下一輪修復。這裡兩個方案連排程也有差別，我還不能把所有改善都歸給編碼。",
+      );
+      revise(
+        14,
+        "我本來看到 100% 就想直接用這版了。但你說每次都在同一秒斷訊，那會不會只是剛好？換一批我們沒看過的時間重跑。",
+        "我先凍結剛才的設定。如果每看一次結果就改一次參數，最後得到的只會是特別適合那一批例子的版本。我把隨機情境分成兩批，每批 160 組，第二批留到設定確定才開。",
+        "我現在會把固定分組留著。另外我想把一件事分開量：兩份檔案就算都收到八成，一份缺最後四秒，另一份是每秒都少幾筆，能回答的問題可能完全不同。",
+      );
+      before(
+        15,
+        "layers",
+        ["標出事件核心", "回放 144 次長時間遮蔽", "layers.csv"],
+        [
+          "對，我最想知道的是振動發生的那一瞬間。能不能讓最重要的那幾秒多一點保護？",
+        ],
+        () =>
+          paragraph(
+            "我會在原本二十秒的範圍裡，再標出觸發前後各一點五秒。這三秒有 225 筆，把它們當成第一層；附近另外 1,275 筆當第二層。兩層都會送，第一層有更多修復機會。這就是這裡說的分層保護。",
+          ) +
+          paragraph(
+            "還有一件事得一起決定。如果修復資料馬上跟著原始資料送，兩份可能同時被遮掉。我把修復延後，讓它們錯開，再拿 61 到 130 秒的長時間遮蔽測試。",
+          ) +
+          table(
+            "復訊後的結果|核心完整率|整段完整率",
+            "滑動視窗|57.44%|59.04%",
+            "分層，等 60 秒|81.59%|62.98%",
+            "分層，等 80 秒|89.85%|71.37%",
+          ) +
+          paragraph(
+            "對這批資料，晚一點補有幫助。不過這個決定等於先借了未來八十秒。要是第 46 秒就再也收不到訊號，那份還在等的資料就永遠沒機會出發。",
+          ),
+        "replay/summary.csv · long，模式 759、3831、1783。等待由事件前五秒起算。",
+      );
+      revise(
+        15,
+        "其實我沒辦法保證它會再連回來。能不能先讓我知道整段大致發生了什麼，有剩下的時間再慢慢補完整？",
+        "我會把發送順序換掉。假設手上已經有二十秒的資料，如果照時間從頭開始補，傳到一半停下來，後面十秒整片都是空白。可以先從每一秒各挑真正量到的樣本送出去，下一輪再回頭補細節。",
+        "這兩個數字要分開看。91 組留住輪廓，裡面只有 40 組連最後一筆都拿到了。我要是只顯示一個「成功」的綠燈，做分析的人就可能誤會。",
+      );
+      revise(
+        16,
+        null,
+        "我用同一段資料逐次截斷，接收端只能看到截點之前收到的封包。這組沒有額外隨機掉包，反向通道全斷，前向容量固定 768 B/s。這樣能單獨觀察「多給一點時間」換到了什麼。",
+        "我會把原始接收檔留下來，把解碼器移到瀏覽器時直接拿它回放。這樣將來看到筆數不同，才有辦法分辨是電台當時沒收到，還是新程式解錯。",
+      );
+      revise(
+        17,
+        "這些資料我想在瀏覽器就可以看，但也想在沒網路的電腦上跑。可不可以共用同一份解碼程式？幫我試試檔案中間傳壞了會怎樣。",
+        "我把解析規則放在同一份 Rust 程式裡。電腦直接編譯執行，瀏覽器則把它編成 WebAssembly，簡稱 WASM。先拿一份已知內容的溫度檔驗收，才能知道正確答案。每批最多 16 筆，總共 5,403 筆。",
+        "這個實驗特別把錯誤放在第一框。這樣後面還有五千多筆可以驗證解析器會不會重新找到起點。掉了那 16 筆就如實顯示缺口，不讓圖表偷偷補出一條線。",
+      );
+      revise(
+        18,
+        null,
+        "我先把兩份結果攤開。一份假設失去訊號後就再也等不到它，另一份確定過一陣子還能繼續收。這兩種情況會把同一筆延後的修復資料，分別變成浪費和救命的機會。",
+        "最早我們連 0 度和讀取失敗都混在一起。現在還是同一條原則：把確實收到的、後來補回的、一直沒有的分開記清楚。只要原始紀錄還在，下一次換策略就可以拿同一份資料重新驗證。",
+      );
+
       let log = [],
         notes = "",
         idx = 0,
@@ -1529,6 +1989,8 @@ void loop() {
           saved.log.length <= steps.length &&
           saved.log.every(
             (x, j) =>
+              (steps[j].id !== "name" ||
+                ["Telemetry", "Radio", "LinkOut"].includes(x.alias)) &&
               typeof x.msg === "string" &&
               choices[j].includes(x.choice) &&
               typeof x.num === "string" &&
@@ -1567,13 +2029,15 @@ void loop() {
         const name = plans[j][2],
           ref = steps[j].source,
           node = document.createElement("div");
-        node.innerHTML = steps[j].reply(r.choice, r.num);
-        let data = node.textContent;
-        if (j === 0)
+        node.innerHTML = steps[j].reply(r.choice, r.num, r);
+        let data = Array.from(node.childNodes, (part) => part.textContent).join(
+          "\n\n",
+        );
+        if (steps[j].makeFile) data = steps[j].makeFile(r);
+        else if (steps[j].id === 0)
           data = prototype.replace('println("NA")', "println(0.0, 2)");
-        else if (j === 1) data = prototype;
-        else if (j === 4) data = sketch;
-        else if (j === 18)
+        else if (steps[j].id === 1) data = prototype;
+        else if (steps[j].id === 18)
           data =
             "# SateLink\n\n" +
             (r.choice
@@ -1647,10 +2111,11 @@ void loop() {
       }
       function result(bot, j, r) {
         const file = artifact(j, r);
-        button(bot, "▤　" + file.name + "　↗", () => view(file), "file");
+
         const body = document.createElement("div");
-        body.innerHTML = steps[j].reply(r.choice, r.num);
+        body.innerHTML = steps[j].reply(r.choice, r.num, r);
         bot.append(body);
+        button(bot, "▤　" + file.name + "　↗", () => view(file), "file");
         const details = document.createElement("details");
         details.innerHTML = "<summary>查看依據</summary>" + steps[j].source;
         bot.append(details);
@@ -1708,36 +2173,21 @@ void loop() {
         };
       }
       function suggestion() {
-        let hint = steps[log.length]?.hints[idx] || "";
-        if (idx === 0) {
-          const last = log.at(-1);
-          if (log.length === 3 && last.num !== "26.31")
-            hint =
-              "好，" +
-              last.num +
-              " °C 可以還原。接著用固定的 26.31 °C 測速度，先組字串再轉會不會很慢？";
-          if (log.length === 6)
-            hint =
-              "那一次湊 16 筆是不是更省？但我每秒量一次，第一筆最多只能等 5 秒。";
-          if (log.length === 7)
-            hint =
-              "再幫我加 GPS、高度、氣壓、加速度和陀螺儀。GPS 每秒一次，振動要 50 次，能各自取樣嗎？";
-          if (log.length === 8)
-            hint =
-              "資料量有點大。幫我試試差分跟自動壓縮，但要一筆一筆核對，不能把資料改掉。";
-          if (log.length === 9)
-            hint =
-              "如果振動發生時剛好斷訊 20 秒呢？我們先每六包加一包 XOR 校驗，實際試試看。";
-          if (log.length === 11)
-            hint =
-              "不過這樣會不會一直送重複的？讓接收端列出缺口，只補沒收到的部分。";
-          if (log.length === 13)
-            hint =
-              "我想到一個問題。沒有回報時，能不能不要重複送同一包，改送不同組合的修復資料？";
-          if (log.length === 17)
-            hint =
-              "地面站我也想放到瀏覽器跑。幫我比對 Rust 和 WASM，再故意弄壞第一包看看。";
-        }
+        const step = steps[log.length];
+        if (!step) return "";
+        let hint = step.hints[idx];
+        if (idx === 0 && step.id === 3 && reading() !== "26.31")
+          hint =
+            "好，" +
+            reading() +
+            " °C 可以還原。那如果保留原本的寫法，先組好文字再自動轉成二進位，會不會慢很多？";
+        if (step.id === "text")
+          hint =
+            "好，那我就用 " +
+            interfaceName() +
+            ".print。先別開二進位，請用剛才的 " +
+            reading() +
+            " °C 跑一次。讀不到跟真的 0 度也一起試，我想看看序列埠會印出什麼。";
         return hint.replace("{n}", "26.31");
       }
       function update() {
@@ -1789,7 +2239,7 @@ void loop() {
       function identify(j, msg) {
         let choice = choices[j][idx],
           num = "26.31";
-        if (j === 2) {
+        if (steps[j].id === 2) {
           const v = msg
             .replaceAll("−", "-")
             .match(/(-?\d+(?:\.\d+)?)\s*(?:°\s*C|度)/i);
@@ -1802,7 +2252,7 @@ void loop() {
             num = Number(v[1]).toFixed(2);
           }
         }
-        if (j === 16) {
+        if (steps[j].id === 16) {
           const sec = msg.match(/(\d+)\s*秒/);
           if (sec) {
             choice = [46, 90, 130, 240].indexOf(+sec[1]);
@@ -1815,6 +2265,18 @@ void loop() {
         } else if (msg !== suggestion() && intent[j]) {
           const match = intent[j].findIndex((re) => re.test(msg));
           if (match >= 0) choice = match;
+        }
+        if (steps[j].id === "name") {
+          const names = ["Telemetry", "Radio", "LinkOut"];
+          const alias = names.find((x) =>
+            new RegExp("\\b" + x + "\\b", "i").test(msg),
+          );
+          if (!alias) {
+            $("hint").textContent =
+              "這份離線草稿可以用 Telemetry、Radio 或 LinkOut。請在訊息裡寫下你想用的名字。";
+            return;
+          }
+          return { msg, choice, num, alias };
         }
         return { msg, choice, num };
       }
@@ -1856,6 +2318,20 @@ void loop() {
               const chunks = [...body.childNodes];
               if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
                 for (let i = chunks.length - 1; i >= 0; i--) {
+                  if (chunks[i].tagName === "P" && !chunks[i].children.length) {
+                    const p = chunks[i],
+                      bits = p.textContent.match(/.{1,10}/gu) || [];
+                    p.replaceChildren();
+                    chunks.splice(
+                      i,
+                      1,
+                      p,
+                      ...bits.map((t) =>
+                        Object.assign(document.createTextNode(t), { dest: p }),
+                      ),
+                    );
+                    continue;
+                  }
                   if (chunks[i].nodeType !== 3) continue;
                   const bits = chunks[i].textContent.match(/.{1,14}/gu) || [];
                   if (bits.length > 1)
@@ -1868,6 +2344,7 @@ void loop() {
               }
               body.replaceChildren();
               bot.lastChild.hidden = true;
+              bot.querySelector(".file").hidden = true;
               function show() {
                 const follow =
                   feed.scrollHeight - feed.scrollTop - feed.clientHeight < 130;
@@ -1877,9 +2354,9 @@ void loop() {
                 }
                 const node = chunks.shift();
                 if (node.nodeType === 1) node.classList.add("appearing");
-                body.append(node);
+                (node.dest || body).append(node);
                 if (follow) feed.scrollTop = feed.scrollHeight;
-                later(node.nodeType === 1 ? 560 : 106, show);
+                later(node.nodeType === 1 ? 640 : 178, show);
               }
               show();
             });
@@ -1978,7 +2455,7 @@ void loop() {
         ];
         log.forEach((r, j) => {
           const node = document.createElement("div");
-          node.innerHTML = steps[j].reply(r.choice, r.num);
+          node.innerHTML = steps[j].reply(r.choice, r.num, r);
           node.querySelectorAll("table").forEach((t) => {
             const rows = Array.from(
               t.rows,
@@ -2001,6 +2478,7 @@ void loop() {
                 "\n\n~~~\n" + t.querySelector("pre").textContent + "\n~~~\n\n",
               ),
             );
+          node.querySelectorAll("p,del,ins").forEach((t) => t.after("\n\n"));
           lines.push(
             "## " + plans[j][2],
             r.msg
