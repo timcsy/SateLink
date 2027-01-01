@@ -25,15 +25,11 @@ tools/boards.sh
 
 ## 二進位轉 Message
 
-[自訂 $Science 與自動格式廣播](knowledge/auto-schema.md) · Arduino 範例 AutoMessage。先寫文字，再只改 BINARY_MODE 切換二進位。
+打開 Arduino 範例 AutoMessage，先看文字輸出，再只把 `BINARY_MODE` 改成 `1`。學生原有的 `print`、`println` 和欄位名稱都保留。請搭配同版地面站，舊站可能漏收帶格式碎片的量測批次。
 
-[Schema 輪播比較](knowledge/carousel.md) · [穩定飛行與按需同步](knowledge/stable-flight.md)
+地面站預設只接收。支援雙向電台時，連線前可勾選格式確認。收到 ACK 後，搭載式 XOR 輪播會把格式碎片放進量測封包，所有格式每分鐘共用 29 B。若從開機就沒有回程，飛行端會定期重送完整格式。換站時繼續接收，驗證後會回填已收到的資料。請保存原始 .bin。
 
-收到 ACK 後，所有格式共用每 60 秒 29 B 的輪播預算。回程中斷後，新站可被動拼回格式並回填收到的量測。預設為獨立 XOR 輪播，保留既有量測封包。若飛行端與地面站都已更新，可在引入 SateLink 前加上 `#define SATELINK_CAROUSEL 3` 加快換站。設為 0 可使用前版版本公告。
-
-[啟動同步、Message ID、ACK 與單向降級](knowledge/schema-sync.md) · [前版批次與差分](knowledge/schema-batches.md)
-
-地面站預設只接收。需要 ACK 時，連線前勾選格式確認。第一筆會暫存，等待確認或完成三次公告。低頻或暫停時請持續呼叫 Telemetry.poll()，結束時呼叫 Telemetry.flush()。新版地面站可讀舊資料。舊批次接收器在引入 SateLink 前設定 `#define SATELINK_SCHEMA_SYNC 0`，僅支援單筆時設定 `#define SATELINK_SCHEMA_BATCH 0`。
+低頻或暫停時持續呼叫 `Telemetry.poll()`，結束時呼叫 `Telemetry.flush()`。新版地面站可讀舊資料。[舊接收器相容設定與歷代實驗](knowledge/carousel.md)
 
 開啟[訊息範例](https://timcsy.github.io/SateLink/station.html#messages)或離線地面站，在 SL 二進位模式匯入檔案。
 選擇逐封包或時間窗，下載 SerialPortRx.log。命令列與瀏覽器使用同一份 Rust 格式化程式。

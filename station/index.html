@@ -248,9 +248,6 @@
       <h2>Message · 文字訊息</h2>
       <button id="customDemo">載入 $Science 範例</button>
       <button id="msgDemo">載入模擬封包</button>
-      <button id="saveFormats" disabled>儲存訊息格式</button>
-      <label>預載格式 <input id="loadFormats" type="file" accept=".json"></label>
-      <button id="clearFormats">清除預載與暫存</button>
       <small id="formatState"></small>
       <button id="msgDownload" disabled>下載 SerialPortRx.log</button>
     </div>
@@ -295,6 +292,15 @@
       ></textarea>
       下載檔使用 ASCII、CRLF 換行。原版接收程式的 Data From File 請選
       SerialPortRx.log。時間窗仍在接收時，最後一組會更新。
+    </details>
+    <details id="formatTools">
+      <summary>進階 · 訊息格式備份與預載</summary>
+      <p>新版會自動拼回格式。需要立即解讀舊紀錄或準備備援站時，可預載先前儲存的格式檔。</p>
+      <div class="bar">
+      <button id="saveFormats" disabled>儲存訊息格式</button>
+      <label>預載格式 <input id="loadFormats" type="file" accept=".json"></label>
+      <button id="clearFormats">清除預載與暫存</button>
+      </div>
     </details>
   </section>
   <section hidden id="track">
@@ -447,7 +453,7 @@
         if(report.versions) $("msgCount").textContent+=" · 格式公告與碎片 "+report.versions;
         if(source==="serial"&&sessionFormats.length) $("msgCount").textContent+=" · 本分頁暫存 "+sessionFormats.length;
         if (report.pending && !transcript)
-          preview.textContent = "等待完整格式或輪播碎片，拼齊並驗證後會回填。也可以預載格式檔。";
+          preview.textContent = "等待格式，請繼續接收。驗證後會自動回填已收到的資料。離線紀錄缺少格式時，可用「進階」預載。";
         $("msgDownload").disabled = !transcript;
       } catch (e) {
         preview.textContent =

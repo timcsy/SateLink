@@ -156,6 +156,23 @@ for (const profile of [8, 14, 15]) {
 for (const mode of [0, 1, 2, 3]) {
   const fast = await flight(mode, 8, 100, 1800);
   assert.equal(cat(fast).length, 18248);
+  if (mode === 3) {
+    assert.deepEqual(
+      fast.filter(control).map((f) => f.k),
+      [253, 253],
+    );
+    const late = fast.filter((f) => f.at >= 5000);
+    const recovered = convert(cat(late));
+    assert.equal(recovered.pending, 0);
+    assert.equal(
+      recovered.custom,
+      late.reduce((sum, f) => sum + f.n, 0),
+    );
+    assert.equal(
+      recovered.raw,
+      convert(cat(fast)).raw.slice(-recovered.raw.length),
+    );
+  }
   if (mode) {
     const delayed = await flight(mode, 11, 100, 1800);
     assert.equal(convert(cat(delayed)).custom, 1800);

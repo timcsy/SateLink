@@ -1,7 +1,7 @@
 #pragma once
 // 0 = version only, 1 = cyclic, 2 = cyclic + XOR, 3 = inline + XOR.
 #ifndef SATELINK_CAROUSEL
-#define SATELINK_CAROUSEL 2
+#define SATELINK_CAROUSEL 3
 #endif
 #if SATELINK_CAROUSEL < 0 || SATELINK_CAROUSEL > 3
 #error "Unknown schema carousel"

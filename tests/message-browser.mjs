@@ -78,6 +78,8 @@ try {
   );
   const custom = "$Science,26.31,1013.2,65.42\r\n".repeat(160);
   assert.equal((await save("msgDownload")).toString(), custom);
+  assert.equal(await p.isVisible("#saveFormats"), false);
+  await p.click("#formatTools summary");
   const buffer = await save("saveFormats");
   await p.setInputFiles("#file", "dist/bare.bin");
   await p.waitForFunction(() =>

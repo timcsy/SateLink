@@ -166,6 +166,7 @@ try {
   const size = 21 + bin.readUInt16LE(17);
   let end = size;
   while (bin[end + 3] !== 240) end += 21 + bin.readUInt16LE(end + 17);
+  await s.click("#formatTools summary");
   for (const reject of [false, true]) {
     await s.click("#clearFormats");
     await s.evaluate((v) => (window.rejectWrite = v), reject);

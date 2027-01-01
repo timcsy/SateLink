@@ -7,6 +7,7 @@
 
 | 想做的事 | 從這裡開始 |
 |---|---|
+| 了解預設搭載式 XOR、舊站相容與換站測試 | [Schema 輪播與實驗數據](carousel.md) |
 | 用通用資料重跑歷代實驗 | [重跑指南](replay/method.md) · [與歷史數字的差異](replay/README.md) |
 | 了解每一版解決了什麼，哪些嘗試沒達到預期 | [開發年表與 11 份實驗報告](project-log.md) |
 | 比較 Arduino 介面的時間與記憶體成本 | [早期測量原表](experiments/avr.csv) |
