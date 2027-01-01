@@ -1,0 +1,10 @@
+mode,cycles,flash,ram,cycles_vs_04,flash_vs_04,ram_vs_04
+original,7447,3578,335,0,0,0
+adapter-text,10294,5564,462,0,0,0
+adapter-bin,16277,5566,462,0,0,0
+direct-text,4564,2256,323,0,0,0
+direct-bin,1796,2168,309,0,0,0
+typed-print,2937,3762,328,0,0,0
+SateLink-text,8328,5996,411,0,0,0
+SateLink-bin,3325,5518,399,0,0,0
+SateLink-debug,11159,6064,496,0,0,0

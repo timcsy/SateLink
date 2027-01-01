@@ -26,3 +26,7 @@ tools/boards.sh
 - 網頁可載入 dist/satelink.wasm 與 [client.mjs](station/client.mjs)，持久化由 [store.mjs](station/store.mjs) 提供。事件代碼、感測器來源與校正值由應用解釋。
 
 [開發知識庫](knowledge/README.md) · [版本年表](knowledge/project-log.md) · [工程決策與反例](knowledge/decisions.md) · [驗證指南](knowledge/verification.md)
+
+## 重跑歷代實驗
+
+執行 `tools/research.sh` 重建通用資料、測試 Rust / WASM 與 Arduino 模擬。執行 `node tests/research/compare.mjs` 逐欄比對封存基準。兩行都加 `--host` 即可略過 AVR。[操作說明](knowledge/replay/method.md) · [本次結果與歷史差異](knowledge/replay/README.md)
