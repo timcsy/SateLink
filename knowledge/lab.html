@@ -5,7 +5,7 @@
     name="viewport"
     content="width=device-width, initial-scale=1, viewport-fit=cover"
   />
-  <title>SateLink · 和 AI 一起做遙測</title>
+  <title>SateLink · 開發工作區</title>
   <style>
     * {
       box-sizing: border-box;
@@ -653,6 +653,207 @@
         font-size: 12px;
       }
     }
+    .branch {
+      margin: 17px 10px;
+      color: #627a71;
+      font-size: 12px;
+    }
+    .section {
+      margin: 20px 10px 9px;
+      font-size: 12px;
+      color: #687c74;
+      font-weight: 600;
+    }
+    nav button {
+      padding: 8px 10px;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    #files button {
+      font:
+        13px/1.45 ui-monospace,
+        monospace;
+    }
+    #files button:before {
+      content: "▤";
+      color: var(--ink);
+    }
+    #activity button {
+      text-align: left;
+      display: block;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    #activity button:first-child {
+      background: #e2eee9;
+      color: #155c50;
+    }
+    #files {
+      max-height: 32vh;
+      overflow: auto;
+      flex: none;
+    }
+    #thread {
+      padding-top: 22px;
+    }
+    #empty {
+      max-width: 610px;
+      margin: clamp(15px, 9vh, 105px) auto 0;
+    }
+    #empty h1 {
+      font-size: clamp(24px, 3vw, 32px);
+      margin: 12px 0;
+    }
+    #empty pre {
+      font-size: 13px;
+    }
+    #empty .console {
+      margin-top: 26px;
+    }
+    #codeStart {
+      padding: 0;
+      color: inherit;
+    }
+    #status {
+      font-size: 14px;
+      color: #3d6860;
+    }
+    #waiting {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      border: 1px solid #d5e2dc;
+      border-radius: 16px;
+      padding: 16px;
+      min-height: 80px;
+    }
+    #skip,
+    #alt {
+      font-size: 13px;
+      white-space: nowrap;
+      color: #4d695f;
+    }
+    #waiting button {
+      padding: 5px 7px;
+    }
+    .dots {
+      color: #198772;
+      font-size: 9px;
+      white-space: nowrap;
+    }
+    #process {
+      font-size: 13px;
+      color: #627b73;
+    }
+    .file {
+      font-size: 13px;
+      color: #176656;
+      background: #eef6f2;
+      margin: 8px 0 13px;
+      font-family: monospace;
+    }
+    #thread details {
+      margin-top: 5px;
+    }
+    #thread .bot .by {
+      margin-bottom: 10px;
+    }
+    #thread .user {
+      margin-bottom: 18px;
+    }
+    dialog {
+      width: min(780px, 95vw);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px;
+      color: inherit;
+    }
+    dialog::backdrop {
+      background: #132f3066;
+    }
+    dialog pre {
+      border-radius: 10px;
+      max-height: 66vh;
+      overflow: auto;
+      padding: 18px;
+      font: 13px/1.8 monospace;
+      background: #122e30;
+      color: #ceeee3;
+    }
+    #filename {
+      overflow-wrap: anywhere;
+    }
+    #notes {
+      font-size: 16px;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .dots {
+        animation: pulse 1s infinite alternate;
+      }
+      @keyframes pulse {
+        to {
+          opacity: 0.23;
+        }
+      }
+      .appearing {
+        animation: enter 0.26s ease-out;
+      }
+    }
+    @media (max-width: 520px) {
+      header .small {
+        display: none;
+      }
+      #empty {
+        margin-top: 4vh;
+      }
+      #empty pre {
+        font-size: 12px;
+        padding: 12px;
+      }
+      #waiting {
+        padding: 10px;
+        gap: 6px;
+      }
+      #status {
+        font-size: 13px;
+      }
+      #alt {
+        padding: 4px;
+      }
+      #thread {
+        padding-top: 8px;
+      }
+    }
+    .diff {
+      margin: 12px 0;
+      border-radius: 10px;
+      overflow: auto;
+      font-size: 13px;
+    }
+    .diff del,
+    .diff ins {
+      white-space: pre;
+      display: block;
+      min-width: max-content;
+      text-decoration: none;
+      padding: 6px 12px;
+    }
+    .diff del {
+      background: #fff1ed;
+      color: #993f2b;
+    }
+    .diff ins {
+      background: #e9f6ee;
+      color: #285c3e;
+    }
+    #activity {
+      overflow: auto;
+      min-height: 90px;
+    }
+    #files button {
+      flex-shrink: 0;
+    }
   </style>
   <body>
     <div id="shade"></div>
@@ -669,25 +870,34 @@
           <path d="M2 16h5l4-11 6 21 4-13 2 3h5" /></svg
         >SateLink
       </div>
-      <div class="progress">
-        <div class="row">
-          <b>開發旅程</b><small class="right mono" id="count"></small>
-        </div>
-        <div id="meter"><div id="fill"></div></div>
-      </div>
-      <nav aria-label="章節"></nav>
+
+      <div class="branch mono">⑂　local / prototype</div>
+      <div class="section">工作區</div>
+      <nav id="files" aria-label="專案檔案"></nav>
+      <div class="section" id="timeline">最近活動</div>
+      <nav id="activity" aria-label="最近活動"></nav>
       <div class="bottom">
-        <button id="save">↓　匯出我的實驗筆記</button
-        ><button id="reset">↺　重新開始</button
-        ><small id="storage">進度只保存在這個瀏覽器。</small>
+        <button id="save">↓　匯出開發紀錄</button>
+        <button id="reset">＋　重設工作區</button>
+        <small id="storage">離線回放 · 進度保存在本機</small>
       </div>
     </aside>
+    <dialog id="viewer">
+      <div class="row">
+        <b id="filename" class="mono"></b
+        ><button class="right" id="downloadFile">下載</button
+        ><button id="closeFile" aria-label="關閉">✕</button>
+      </div>
+      <pre id="source"></pre>
+      <small id="ref"></small>
+    </dialog>
     <main>
       <header>
-        <button id="menu" aria-label="章節與筆記">☰</button><b>AI 對話實驗室</b
-        ><button id="latest" hidden>回到最新 ↓</button
-        ><span id="mode" class="right">離線教學回放</span
-        ><button id="undo">↶ 上一步</button>
+        <button id="menu" aria-label="工作區">☰</button
+        ><b>SateLink <span class="small"> / 開發對話</span></b
+        ><button id="latest" hidden>回到底部 ↓</button
+        ><span id="mode" class="right">本機回放</span
+        ><button id="undo">↶ 撤回</button>
       </header>
       <div id="feed"><div id="thread" class="wrap"></div></div>
       <footer>
@@ -702,6 +912,7 @@
             ></textarea>
             <div class="row">
               <button id="accept"><kbd>Tab</kbd> 採納提示</button
+              ><button id="alt" title="換個提問方向">⇄ 換個問法</button
               ><small class="right" id="step"></small
               ><button id="send" aria-label="送出">
                 <svg
@@ -716,10 +927,14 @@
               </button>
             </div>
           </div>
+          <div id="waiting" hidden>
+            <span class="dots" aria-hidden="true">● ● ●</span
+            ><span id="status" role="status"></span
+            ><button class="right" id="skip">略過等待</button>
+          </div>
           <div id="finish" hidden>
-            <button id="review">寫反思</button>　<button id="export">
-              下載我的實驗筆記
-            </button>
+            <button id="review">編輯開發備忘</button>
+            <button id="export">下載開發紀錄</button>
           </div>
           <div id="hint" role="status"></div>
         </div>
@@ -727,17 +942,6 @@
     </main>
     <script>
       const $ = (id) => document.getElementById(id);
-      const chapters = [
-        "第一筆溫度",
-        "二進位的代價",
-        "先把資料湊成一批",
-        "五種感測器",
-        "消失的二十秒",
-        "回報也會消失",
-        "別只測熟悉的情境",
-        "最後一次傳輸",
-        "驗證與交付",
-      ];
       const table = (...rows) =>
         '<div class="tbl"><table>' +
         rows
@@ -782,7 +986,7 @@
         ],
         (i) =>
           [
-            "試跑後，43 和 44 都是 0。你還能分出哪一筆真的在冰點嗎？",
+            "試跑後，43 和 44 都是 0。只看紀錄已經分不出讀取失敗和真正的零度。",
             "用 NA 標記失敗，序號照樣增加。這樣 0.00 仍是一次有效的量測。",
             "序號從 42 跳到 44。你發現中間少了一筆，卻無法區分感測失敗和無線掉包。",
           ][i] +
@@ -796,8 +1000,8 @@
               ][i] +
               "PROBE,44,TEMP,0.00",
           ) +
-          "我們約定每一行依序寫標頭、序號、欄位名和數值。接下來統一用 NA 表示失敗。",
-        "教學合成案例 · PROBE 為實驗標頭，正式範例預設為 SENSOR。",
+          '我保留了序號，把失敗輸出改成 NA。<div class="diff mono"><del>− else Serial.println(0.0, 2);</del><ins>+ else Serial.println(&quot;NA&quot;);</ins></div>這樣讀檔時還能分辨哪筆有問題。',
+        "模擬輸入 · PROBE 為實驗標頭，正式範例預設為 SENSOR。",
       );
       lesson(
         "換一筆溫度試試。你能從兩個位元組讀回原值嗎？",
@@ -821,7 +1025,7 @@
             )
           );
         },
-        "即時計算 · arduino/SateLink/src/SateLinkText.h。可回上一步試 −0.05 °C。",
+        "即時計算 · arduino/SateLink/src/SateLinkText.h。可撤回後試 −0.05 °C。",
       );
       lesson(
         "換成二進位，計算一定更快嗎？",
@@ -840,7 +1044,7 @@
             "組字再轉二進位|16,277",
             "直接定點|1,796",
           ) +
-          "但如果要求全班重寫成整數，原本練習過的 print 寫法怎麼辦？",
+          "我想保留原本的 print 呼叫，直接在數字變成字串前拿到它。",
         avr,
       );
       lesson(
@@ -855,7 +1059,7 @@
             ? "速度優先可以保留定點路徑。"
             : "可以。讓函式庫在收到數字時直接編碼，文字模式仍照原本方式輸出。") +
           term(
-            "Arduino　/　教學片段",
+            "Arduino　/　TelemetryBasic.ino",
             '<em>Telemetry.begin(Serial, true);</em>\nTelemetry.print("SENSOR,");\nTelemetry.print(42UL);\nTelemetry.print(",TEMP,");\nTelemetry.println(26.31, 2);',
           ) +
           table(
@@ -974,7 +1178,7 @@
           note(
             "這次增加校驗後，完整率甚至降低。封包變多會改變排程，也會占用原本能送資料的時間。",
           ) +
-          "回想上一章。剛剛沒送出去的量測，還在哪裡？",
+          "我查了一下，本機紀錄還在。可以等恢復連線再讀回來。",
         gap,
       );
       lesson(
@@ -1017,7 +1221,7 @@
             "整段補傳|87.49%|23,252 B",
             "只補缺件|95.35%|9,558 B",
           ) +
-          "先用校驗修好能修的，再列缺件。這裡偷偷用了一個假設：發送端聽得到回報。",
+          "先用校驗修好能修的，再列缺件。這條路徑依賴反向通道；目前還沒測過回報完全中斷。",
         link + " 重複量四捨五入到 B。",
       );
       lesson(
@@ -1049,10 +1253,10 @@
         ],
         (i) =>
           (i
-            ? "先看一個最小的修復例子，再把不同時間的資料混入視窗。"
+            ? "我把相鄰批次放入重疊的視窗，也保留固定分組當對照。"
             : "假設 A 和 B 是兩個位元組。收到 A 和它們的 XOR，就能算回 B。") +
           term(
-            "XOR　/　教學縮例",
+            "XOR　/　修復範例",
             "A　　　1010\nA ⊕ B　1100\nB　　　<em>0110</em>",
           ) +
           "真正的噴泉碼會送出不同的線性組合。湊足獨立的組合才能還原。滑動視窗讓前後批次有重疊的保護。" +
@@ -1061,7 +1265,7 @@
             "固定分組|99.08%|55.86%",
             "滑動視窗|100.00%|56.13%",
           ) +
-          "看起來全拿到了。現在能放心選滑動視窗嗎？",
+          "這次拿到 100%。不過我注意到，斷訊每次都從同一秒開始。",
         link + " 回程全斷。手算僅說明修復概念，實作採 GF(256)。",
       );
       lesson(
@@ -1113,7 +1317,7 @@
         "選一個截點，看看當下能說什麼。",
         ["46 秒", "90 秒", "130 秒", "240 秒"],
         [46, 90, 130, 240].map(
-          (t) => "請把漸進傳輸停在第 " + t + " 秒。這時候能不能宣稱無損？",
+          (t) => "請把漸進傳輸停在第 " + t + " 秒。這時候還缺幾筆？",
         ),
         (i) => {
           const n = [399, 831, 1415, 1500][i];
@@ -1149,7 +1353,7 @@
         ],
         (i) =>
           (i
-            ? "試著先預測：錯一個位元，應該丟掉幾筆？"
+            ? "我翻轉了第一框的一個位元，再跟直接移除首框的結果逐筆比對。"
             : "命令列和瀏覽器共用 Rust 解析器，同一個錯誤可能在兩邊都出現。還要另外產生已知答案，並故意送壞資料。") +
           term(
             "Rust　/　WebAssembly　·　驗收摘要",
@@ -1157,7 +1361,7 @@
           ) +
           "CRC 可以發現內容和校驗值對不上。這次首框有 16 筆，接收器跳過整框，再從下一個正確標頭解碼。保留原始接收檔，才有機會重播這次失敗。" +
           note(
-            "回想第三章：批次越大，標頭越省，但一次壞框也可能讓更多資料消失。",
+            "這也解釋了之前的取捨。批次越大，標頭越省，但一次壞框也可能讓更多資料消失。",
           ),
         "tests/research/check.mjs · temp16-3.bin，首框長 32 B；與移除首框後的結果逐列比對。",
       );
@@ -1170,8 +1374,8 @@
         ],
         (i) =>
           (i
-            ? "你選擇分層保護。144 次長遮蔽後，平均還原 71.37% 的事件樣本。"
-            : "你選擇漸進傳輸。永久斷訊時 91 組保有輪廓，但長遮蔽後復訊會付出代價。") +
+            ? "我會把分層保護設成預設。144 次長遮蔽後，平均還原 71.37% 的事件樣本。"
+            : "我會先送事件輪廓。永久斷訊時 91 組保有輪廓，但長遮蔽後復訊會付出代價。") +
           table(
             "交付前的檢查|分層|漸進",
             "永久斷訊輪廓達標|35%|91%",
@@ -1181,62 +1385,399 @@
           ) +
           "少傳重複資料，卻多讀了儲存卡。要知道哪個更省電，還得量整機電流。" +
           note(
-            "交付作業：匯出你的對話，圈出一次你改變想法的地方，寫下讓你改變的數字，以及接下來想測的情境。",
+            "我把這次的預設策略和限制寫進 DECISIONS.md。下一個待驗證項目是實際耗電。",
           ),
         "replay/summary.csv · cut 與 long 是不同情境，不能合併為同一批樣本。",
       );
-      const key = "satelink.lab.v2",
-        box = $("text"),
-        feed = $("feed");
-      let reflection = "",
-        log = [],
-        choice = 0,
-        num = "26.31",
-        dirty = false;
+      const box = $("text"),
+        feed = $("feed"),
+        thread = $("thread");
+      const key = "satelink.workbench.v1";
       const escape = (s) =>
         s
           .replaceAll("&", "&amp;")
           .replaceAll("<", "&lt;")
           .replaceAll(">", "&gt;");
+      const head =
+        '<div class="by"><span class="avatar"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 13h5l3-10 5 18 3-11 2 3h4"/></svg></span>SateLink <small>AI</small></div>';
+      const initial =
+        "void setup() {\n  Serial.begin(115200);\n}\n\nvoid loop() {\n  Serial.println(26.31);\n  delay(1000);\n}\n";
+      const prototype = `// Serial replay: two readings and one failed read.
+void setup() { Serial.begin(115200); }
+void sendReading(unsigned long seq, bool ok, float value) {
+  Serial.print("PROBE,");
+  Serial.print(seq);
+  Serial.print(",TEMP,");
+  if (ok) Serial.println(value, 2);
+  else Serial.println("NA");
+}
+void loop() {
+  sendReading(42, true, 26.31);
+  delay(1000);
+  sendReading(43, false, 0);
+  delay(1000);
+  sendReading(44, true, 0);
+  delay(1000);
+}
+`;
+      const sketch =
+        '// Requires SateLink 0.18. Synthetic input.\n#include <SateLink.h>\n#define BINARY_MODE 1\nuint32_t seq=42;\nvoid setup(){\n  Serial.begin(115200);\n  Telemetry.begin(Serial,BINARY_MODE);\n}\nvoid loop(){\n  Telemetry.print("SENSOR,");\n  Telemetry.print(seq++);\n  Telemetry.print(",TEMP,");\n  Telemetry.println(26.31,2);\n  delay(1000);\n}\n';
+      steps.unshift({
+        hints: [
+          "我有一塊 Arduino，現在只會印溫度。想把資料傳到另一台電腦記錄，先幫我做個最簡單能跑的版本。",
+        ],
+        reply: () =>
+          "我先加了序號，方便查漏包。每行用逗號分隔，電腦可以直接存成 CSV，我拿三筆模擬資料試了一下。" +
+          term(
+            "probe.ino　/　115200 baud",
+            "PROBE,42,TEMP,26.31\nPROBE,43,TEMP,<i>0.00</i>\nPROBE,44,TEMP,0.00",
+          ) +
+          "有個問題。第 43 筆是我故意讓感測器讀取失敗，第 44 筆才是真的零度。現在存下來的兩筆數值一模一樣。",
+        source: "本機範例，使用三筆合成輸入。",
+      });
+      const plans = [
+        ["建立序列輸出", "比對三筆接收紀錄", "probe.ino"],
+        ["檢查漏值", "修正失敗欄位", "probe.ino"],
+        ["換算定點數", "核對接收端位元組順序", "frame.txt"],
+        ["讀取 Uno 計時紀錄", "比較相同輸入的編碼成本", "cycles.csv"],
+        ["調整 print 呼叫", "比對兩版編碼時間", "TelemetryBasic.ino"],
+        ["拆開組批與差分成本", "核對完整封包長度", "batches.csv"],
+        ["檢查每批等待時間", "比對三路溫度紀錄", "latency.csv"],
+        ["排定五路取樣頻率", "核對原始樣本數", "sampling.csv"],
+        ["讀取六組編碼紀錄", "核對 153,000 筆輸入", "compression.csv"],
+        ["載入 20 秒斷訊回放", "檢查失聯區間的缺口", "outage.csv"],
+        ["讀取本機日誌", "對齊原始採樣時間", "recovery.csv"],
+        ["整理接收端缺件清單", "比較重複傳輸量", "retries.csv"],
+        ["載入反向通道失效紀錄", "檢查回報逾時後的切換", "fallback.csv"],
+        ["比較兩種修復視窗", "彙整固定起點的結果", "fountain.csv"],
+        ["讀取獨立驗證集", "核對 160 組不同斷訊起點", "holdout.csv"],
+        ["回放永久失聯情境", "分開計算輪廓與完整率", "coverage.csv"],
+        ["讀取漸進傳輸回放", "核對截點之前的樣本", "cutoff.csv"],
+        ["檢查第一框的 CRC", "比對原生和瀏覽器解碼結果", "decoder.log"],
+        ["整理兩種失聯條件", "記錄預設策略與未驗證項目", "DECISIONS.md"],
+      ];
+      steps[1].hints = [
+        "那就把讀不到的那筆標成 NA 吧。序號還是要往下走，再試一次。",
+        "如果乾脆跳過讀不到的那一筆，電腦能看出是哪裡壞掉嗎？",
+        "先保留 0 試試，我想看一下接收端到底存了什麼。",
+      ];
+      steps[2].hints = [
+        "我想改成二進位，但不能掉精度。用 {n} °C 試一次，接收端解得回來嗎？",
+      ];
+      steps[3].hints[0] =
+        "能不能讓我照原本的方式寫文字，背後自動轉成二進位？順便量一下會不會變慢。";
+      steps[7].hints.reverse();
+      steps[11].hints.reverse();
+      steps[16].hints.unshift(steps[16].hints.splice(2, 1)[0]);
+      const choices = [
+        [0],
+        [1, 2, 0],
+        [0],
+        [0, 1],
+        [0, 1],
+        [0, 1],
+        [0, 1],
+        [1, 0],
+        [0, 1],
+        [0, 1],
+        [0, 1],
+        [1, 0],
+        [0, 1],
+        [0, 1],
+        [0, 1],
+        [0, 1],
+        [2, 0, 1, 3],
+        [0, 1],
+        [0, 1],
+      ];
+      const intent = [
+        null,
+        [/填.*0|保留.*0/, /NA|失效旗標/i, /跳過|略過/],
+        null,
+        [/字串|文字/, /直接.*整數/],
+        [/print/i, /最快/],
+        [/差分|差值/, /共用/],
+        [/16 筆/, /5 筆/],
+        [/全部.*1 ?Hz/i, /各自/],
+        [/圖|曲線/, /逐筆/],
+        [/XOR|校驗/i, /兩次|副本/],
+        [/復訊/, /一起開/],
+        [/整段重送。/, /缺口/],
+        [/切掉/, /逾時/],
+        [/組合/, /滑動/],
+        [/推翻/, /凍結/],
+        [/分散/, /核心/],
+        null,
+        [/顯示/, /翻轉/],
+        [/永久/, /復訊/],
+      ];
+      let log = [],
+        notes = "",
+        idx = 0,
+        busy = null,
+        accepted = false,
+        files = new Map();
+      function validTemp(t) {
+        return (
+          /^-?\d{1,3}(\.\d{1,2})?$/.test(t) && +t >= -327.68 && +t <= 327.67
+        );
+      }
       try {
-        reflection = localStorage.getItem(key + ".notes") || "";
-        const old = JSON.parse(localStorage.getItem(key) || "[]");
+        const saved = JSON.parse(localStorage.getItem(key) || "{}");
         if (
-          Array.isArray(old) &&
-          old.length <= steps.length &&
-          old.every(
-            (r, i) =>
-              r &&
-              typeof r.msg === "string" &&
-              typeof steps[i].hints[r.choice] === "string" &&
-              Number.isInteger(r.choice) &&
-              typeof r.num === "string" &&
-              /^-?\d{1,3}\.\d\d$/.test(r.num),
+          Array.isArray(saved.log) &&
+          saved.log.length <= steps.length &&
+          saved.log.every(
+            (x, j) =>
+              typeof x.msg === "string" &&
+              choices[j].includes(x.choice) &&
+              typeof x.num === "string" &&
+              validTemp(x.num),
           )
         )
-          log = old;
+          log = saved.log;
+        if (typeof saved.notes === "string") notes = saved.notes;
       } catch {}
-      function store() {
+      function persist() {
         try {
-          localStorage.setItem(key, JSON.stringify(log));
-          localStorage.setItem(key + ".notes", reflection);
+          localStorage.setItem(key, JSON.stringify({ log, notes }));
         } catch {
-          $("storage").textContent = "瀏覽器無法儲存進度，請匯出筆記。";
+          $("storage").textContent = "無法儲存進度，請先匯出。";
         }
       }
-      const icon =
-        '<span class="avatar"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M1 13h5l3-10 5 18 3-11 2 3h4"/></svg></span>';
-      const head =
-        '<div class="by">' + icon + "SateLink <small>AI 助教</small></div>";
-      const intro =
-        '<div class="label">SATELINK　/　01</div><h1>從一行溫度，做出遙測系統</h1><p class="small">18 輪引導對話 · 約 20 分鐘 · 離線回放，數據來自開發紀錄</p><div class="bot">' +
-        head +
-        "<p>你負責寫發送端，我來幫你檢查接收結果。先看 Arduino 每秒量一次溫度時，剛剛發生了什麼。</p>" +
-        term(
-          "SERIAL MONITOR　 /　 115200",
-          "<em>42</em>　 26.31 °C\n<i>43</i>　 <i>讀取失敗</i>\n<em>44</em>　 0.00 °C",
-        ) +
-        "</div>";
+      function saveFile(name, content) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob([content], { type: "text/plain;charset=utf-8" }),
+        );
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      function view(file) {
+        closeMenu();
+        $("filename").textContent = file.name;
+        $("source").textContent = file.data;
+        $("ref").textContent = file.ref;
+        $("downloadFile").onclick = () => saveFile(file.name, file.data);
+        $("viewer").showModal();
+      }
+      $("closeFile").onclick = () => $("viewer").close();
+      function artifact(j, r) {
+        const name = plans[j][2],
+          ref = steps[j].source,
+          node = document.createElement("div");
+        node.innerHTML = steps[j].reply(r.choice, r.num);
+        let data = node.textContent;
+        if (j === 0)
+          data = prototype.replace('println("NA")', "println(0.0, 2)");
+        else if (j === 1) data = prototype;
+        else if (j === 4) data = sketch;
+        else if (j === 18)
+          data =
+            "# SateLink\n\n" +
+            (r.choice
+              ? "預設分層保護，優先復訊後的事件完整率。"
+              : "預設漸進傳輸，優先失聯前的時間覆蓋。") +
+            "\n\n" +
+            [...node.querySelectorAll("tr")]
+              .map((row) =>
+                [...row.cells].map((c) => c.textContent).join(" / "),
+              )
+              .join("\n") +
+            "\n\n待測：整機電流、實際無線通道。";
+        else if (name.endsWith(".csv"))
+          data = [...node.querySelectorAll("tr")]
+            .map((row) =>
+              [...row.cells]
+                .map((c) => '"' + c.textContent.replaceAll('"', '""') + '"')
+                .join(","),
+            )
+            .join("\n");
+        else if (node.querySelector("pre"))
+          data = node.querySelector("pre").textContent;
+        return { name, data, ref };
+      }
+      function closeMenu() {
+        document.body.classList.remove("open");
+      }
+      function button(parent, label, onClick, cls = "") {
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.className = cls;
+        b.onclick = onClick;
+        parent.append(b);
+        return b;
+      }
+      function workspace() {
+        files = new Map([
+          [
+            "probe.ino",
+            { name: "probe.ino", data: initial, ref: "起始程式 · 模擬溫度" },
+          ],
+        ]);
+        log.forEach((r, j) => files.set(plans[j][2], artifact(j, r)));
+        $("files").replaceChildren();
+        for (const file of [...files.values()].reverse())
+          button($("files"), file.name, () => view(file));
+        $("files").scrollTop = 0;
+        $("timeline").hidden = !log.length;
+        $("activity").replaceChildren();
+        log.forEach((r, k) => {
+          const j = log.length - k - 1;
+          button($("activity"), plans[j][1], () => {
+            closeMenu();
+            $("round" + j)?.scrollIntoView({ block: "start" });
+          });
+        });
+        $("undo").disabled = !log.length && !busy;
+      }
+      function record(j, r) {
+        const el = document.createElement("section");
+        el.id = "round" + j;
+        el.className = "turn";
+        el.innerHTML =
+          '<div class="user">' +
+          escape(r.msg) +
+          '</div><div class="bot">' +
+          head +
+          "</div>";
+        thread.append(el);
+        return el.lastChild;
+      }
+      function result(bot, j, r) {
+        const file = artifact(j, r);
+        button(bot, "▤　" + file.name + "　↗", () => view(file), "file");
+        const body = document.createElement("div");
+        body.innerHTML = steps[j].reply(r.choice, r.num);
+        bot.append(body);
+        const details = document.createElement("details");
+        details.innerHTML = "<summary>查看依據</summary>" + steps[j].source;
+        bot.append(details);
+        return body;
+      }
+      function controls() {
+        const done = log.length === steps.length;
+        $("waiting").hidden = !busy;
+        $("composer").hidden = !!busy || done;
+        $("finish").hidden = !!busy || !done;
+        $("hint").textContent = busy
+          ? "離線回放 · Esc 略過等待"
+          : done
+            ? "開發紀錄已保存在本機。"
+            : "Tab 採納提示，Enter 送出。離線回覆沿用目前的開發情境。";
+        $("undo").disabled = !log.length && !busy;
+        $("undo").textContent = busy ? "停止" : "↶ 撤回";
+        update();
+      }
+      function render() {
+        thread.replaceChildren();
+        if (!log.length) {
+          thread.innerHTML =
+            '<section id="empty"><div class="label">ARDUINO　/　PROTOTYPE</div><h1>今天想做點什麼？</h1><p>目前只有一個 Arduino 草稿。它每秒印一次溫度，序列埠關掉，紀錄就沒了。</p>' +
+            term(
+              "probe.ino　 /　 Serial Monitor",
+              "<em>12:00:01</em>　26.31\n<em>12:00:02</em>　26.31\n<em>12:00:03</em>　26.31",
+            ) +
+            "</section>";
+          button(
+            $("empty"),
+            "▤　打開 probe.ino　↗",
+            () => view(files.get("probe.ino")),
+            "file",
+          );
+        }
+        log.forEach((r, j) => result(record(j, r), j, r));
+        workspace();
+        controls();
+        finishCard();
+        feed.scrollTop = log.length ? feed.scrollHeight : 0;
+        checkScroll();
+      }
+      function finishCard() {
+        if (log.length !== steps.length) return;
+        const card = document.createElement("section");
+        card.id = "reflection";
+        card.innerHTML =
+          '<label for="notes">開發備忘</label><textarea id="notes" placeholder="還沒解決的問題、下次要試的設定……"></textarea>';
+        thread.append(card);
+        $("notes").value = notes;
+        $("notes").oninput = (e) => {
+          notes = e.target.value;
+          persist();
+        };
+      }
+      function suggestion() {
+        let hint = steps[log.length]?.hints[idx] || "";
+        if (idx === 0) {
+          const last = log.at(-1);
+          if (log.length === 3 && last.num !== "26.31")
+            hint =
+              "好，" +
+              last.num +
+              " °C 可以還原。接著用固定的 26.31 °C 測速度，先組字串再轉會不會很慢？";
+          if (log.length === 6)
+            hint =
+              "那一次湊 16 筆是不是更省？但我每秒量一次，第一筆最多只能等 5 秒。";
+          if (log.length === 7)
+            hint =
+              "再幫我加 GPS、高度、氣壓、加速度和陀螺儀。GPS 每秒一次，振動要 50 次，能各自取樣嗎？";
+          if (log.length === 8)
+            hint =
+              "資料量有點大。幫我試試差分跟自動壓縮，但要一筆一筆核對，不能把資料改掉。";
+          if (log.length === 9)
+            hint =
+              "如果振動發生時剛好斷訊 20 秒呢？我們先每六包加一包 XOR 校驗，實際試試看。";
+          if (log.length === 11)
+            hint =
+              "不過這樣會不會一直送重複的？讓接收端列出缺口，只補沒收到的部分。";
+          if (log.length === 13)
+            hint =
+              "我想到一個問題。沒有回報時，能不能不要重複送同一包，改送不同組合的修復資料？";
+          if (log.length === 17)
+            hint =
+              "地面站我也想放到瀏覽器跑。幫我比對 Rust 和 WASM，再故意弄壞第一包看看。";
+        }
+        return hint.replace("{n}", "26.31");
+      }
+      function update() {
+        const hint = suggestion();
+        box.placeholder = hint;
+        $("alt").hidden = !(steps[log.length]?.hints.length > 1);
+        $("accept").disabled = box.value === hint;
+        $("send").disabled = !!busy || !box.value.trim();
+        $("suggest").hidden = !box.value || box.value === hint;
+        $("suggest").textContent = "提示：" + hint;
+        box.style.height = "auto";
+        box.style.height = Math.max(52, Math.min(125, box.scrollHeight)) + "px";
+      }
+      function focus() {
+        if (matchMedia("(pointer:fine)").matches)
+          box.focus({ preventScroll: true });
+      }
+      function accept() {
+        if (busy || !suggestion()) return;
+        if (
+          box.value &&
+          !accepted &&
+          !suggestion().startsWith(box.value) &&
+          !confirm("以提示取代目前草稿？")
+        )
+          return;
+        box.value = suggestion();
+        accepted = true;
+        update();
+        focus();
+        box.setSelectionRange(box.value.length, box.value.length);
+      }
+      $("alt").onclick = () => {
+        if (busy) return;
+        idx = (idx + 1) % steps[log.length].hints.length;
+        if (accepted) box.value = "";
+        accepted = false;
+        update();
+        focus();
+      };
       function checkScroll() {
         $("latest").hidden =
           feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
@@ -1245,229 +1786,145 @@
       $("latest").onclick = () => {
         feed.scrollTop = feed.scrollHeight;
       };
-      function closeMenu() {
-        document.body.classList.remove("open");
-      }
-      function jump(i) {
-        closeMenu();
-        const el = $("part" + i);
-        if (el) el.scrollIntoView({ block: "start" });
-        checkScroll();
-      }
-      function render(fresh = false) {
-        const n = log.length,
-          step = steps[n],
-          part = Math.min(chapters.length - 1, Math.floor(n / 2));
-        $("count").textContent = n + " / " + steps.length;
-        $("fill").style.width = (100 * n) / steps.length + "%";
-        $("undo").disabled = !n;
-        $("undo").onclick = undo;
-        $("step").textContent = "第 " + Math.min(n + 1, steps.length) + " 輪";
-        const nav = document.querySelector("nav");
-        nav.replaceChildren();
-        chapters.forEach((name, i) => {
-          const b = document.createElement("button"),
-            done = n >= i * 2 + 2;
-          b.innerHTML =
-            "<span>" +
-            (done ? "✓" : String(i + 1).padStart(2, "0")) +
-            "</span>" +
-            name;
-          b.className = done ? "past" : part === i ? "current" : "";
-          b.disabled = i > part;
-          b.onclick = () => jump(i);
-          nav.append(b);
-        });
-        let html = '<div id="part0">' + intro + "</div>";
-        for (let j = 0; j <= n; j++) {
-          if (j && j % 2 === 0 && j < steps.length)
-            html +=
-              '<div class="break" id="part' +
-              j / 2 +
-              '">' +
-              String(j / 2 + 1).padStart(2, "0") +
-              "　" +
-              chapters[j / 2] +
-              "</div>";
-          if (j === n) break;
-          const s = steps[j],
-            r = log[j];
-          html +=
-            '<section class="turn" id="round' +
-            j +
-            '"><div class="user">' +
-            escape(r.msg) +
-            '</div><div class="bot">' +
-            head +
-            '<p class="small">' +
-            s.question +
-            "　·　" +
-            (s.options[r.choice] || r.num + " °C") +
-            "</p>" +
-            s.reply(r.choice, r.num) +
-            "<details><summary>實驗依據</summary>" +
-            s.source +
-            "</details></div></section>";
-        }
-        const thread = $("thread");
-        thread.innerHTML = html;
-        if (fresh && n) $("round" + (n - 1)).classList.add("new");
-        if (!step) {
-          const card = document.createElement("div");
-          card.id = "reflection";
-          card.innerHTML =
-            '<div class="label">REVIEW　/　18</div><h2>回頭看你的設計</h2>' +
-            table(
-              "回合|你當時的決定",
-              ...[0, 4, 8, 13, 16, 17].map(
-                (i) =>
-                  String(i + 1) +
-                  "・" +
-                  chapters[Math.floor(i / 2)] +
-                  "|" +
-                  steps[i].options[log[i].choice],
-              ),
-            ) +
-            '<label for="notes">哪個數字讓你改變了決定？</label><textarea id="notes" maxlength="3000" placeholder="我原本以為……，直到我看到……。如果再測一次，我想改變……"></textarea><small>這段反思會一起匯出。你可以從章節目錄回看每次實驗。</small>';
-          thread.append(card);
-          $("notes").value = reflection;
-          $("notes").oninput = (e) => {
-            reflection = e.target.value;
-            store();
-          };
-        }
-        $("composer").hidden = !step;
-        $("finish").hidden = !!step;
-        if (step) {
-          const active = document.createElement("section");
-          active.id = "active";
-          active.innerHTML =
-            '<p class="prompt">' +
-            step.question +
-            '</p><div class="choice"></div>';
-          thread.append(active);
-          for (const [i, label] of step.options.entries()) {
-            const b = document.createElement("button");
-            b.textContent = label;
-            b.onclick = () => {
-              choice = i;
-              sync();
-              if (!dirty) box.value = "";
-              update();
-              if (matchMedia("(pointer:fine)").matches)
-                box.focus({ preventScroll: true });
-            };
-            active.lastChild.append(b);
+      function identify(j, msg) {
+        let choice = choices[j][idx],
+          num = "26.31";
+        if (j === 2) {
+          const v = msg
+            .replaceAll("−", "-")
+            .match(/(-?\d+(?:\.\d+)?)\s*(?:°\s*C|度)/i);
+          if (v) {
+            if (!validTemp(v[1])) {
+              $("hint").textContent =
+                "這個值超出帶符號 16 位元的範圍，請用 −327.68 到 327.67 °C，最多兩位小數。";
+              return;
+            }
+            num = Number(v[1]).toFixed(2);
           }
-          if (n === 1) {
-            active.lastChild.innerHTML =
-              '<label>溫度<input id="temp" inputmode="decimal" aria-label="溫度" maxlength="7">°C</label>';
-            $("temp").value = num;
-            $("temp").oninput = (e) => {
-              num = e.target.value.trim();
-              if (!dirty) box.value = "";
-              update();
-            };
+        }
+        if (j === 16) {
+          const sec = msg.match(/(\d+)\s*秒/);
+          if (sec) {
+            choice = [46, 90, 130, 240].indexOf(+sec[1]);
+            if (choice < 0) {
+              $("hint").textContent =
+                "手上的回放只有第 46、90、130、240 秒的紀錄，請指定其中一個截點。";
+              return;
+            }
           }
-          sync();
+        } else if (msg !== suggestion() && intent[j]) {
+          const match = intent[j].findIndex((re) => re.test(msg));
+          if (match >= 0) choice = match;
         }
-        update();
-        requestAnimationFrame(checkScroll);
-        if (!n) feed.scrollTop = 0;
-        else {
-          const last = !fresh && !step ? $("reflection") : $("round" + (n - 1));
-          feed.scrollTop = Math.min(
-            feed.scrollHeight - feed.clientHeight,
-            feed.scrollTop +
-              last.getBoundingClientRect().top -
-              feed.getBoundingClientRect().top -
-              15,
-          );
-        }
-      }
-      function sync() {
-        document
-          .querySelectorAll("#active button")
-          .forEach((b, i) =>
-            b.setAttribute("aria-pressed", String(i === choice)),
-          );
-      }
-      function valid() {
-        return (
-          /^-?\d{1,3}(\.\d{1,2})?$/.test(num) &&
-          +num >= -327.68 &&
-          +num <= 327.67
-        );
-      }
-      function suggestion() {
-        return (
-          steps[log.length]?.hints[choice].replace(
-            "{n}",
-            Number(num).toFixed(2),
-          ) || ""
-        );
-      }
-      function update() {
-        const ready = log.length < steps.length;
-        const s = valid() ? suggestion() : "請先輸入有效溫度";
-        box.placeholder = s;
-        box.style.height = "auto";
-        box.style.height = Math.min(125, Math.max(49, box.scrollHeight)) + "px";
-        $("accept").disabled = !valid() || box.value === s;
-        $("send").disabled = !valid() || !box.value.trim();
-        $("suggest").hidden = !box.value || box.value === s || !ready;
-        $("suggest").textContent = "提示：" + s;
-        $("hint").textContent = !ready
-          ? "回放完成 · 可從上一步重試不同決策"
-          : !valid()
-            ? "溫度範圍 −327.68 至 327.67，最多兩位小數。"
-            : "選擇做法後可改寫提示，回覆依選項播放。Enter 送出，Shift + Enter 換行。";
-      }
-      function accept() {
-        if (!valid() || !steps[log.length]) return;
-        if (
-          dirty &&
-          box.value &&
-          !suggestion().startsWith(box.value) &&
-          !confirm("要用提示取代目前的草稿嗎？")
-        )
-          return;
-        box.value = suggestion();
-        dirty = false;
-        update();
-        box.focus({ preventScroll: true });
-        box.setSelectionRange(box.value.length, box.value.length);
+        return { msg, choice, num };
       }
       function send() {
-        if (!steps[log.length] || !valid() || !box.value.trim()) return;
-        log.push({
-          choice,
-          num: Number(num).toFixed(2),
-          msg: box.value.trim(),
-        });
-        choice = 0;
-        num = "26.31";
+        if (busy || !steps[log.length] || !box.value.trim()) return;
+        const j = log.length,
+          r = identify(j, box.value.trim());
+        if (!r) return;
+        if (!j) thread.replaceChildren();
+        const bot = record(j, r),
+          line = document.createElement("p");
+        line.id = "process";
+        bot.append(line);
+        const job = { j, r, bot, line, timer: null };
+        busy = job;
         box.value = "";
-        dirty = false;
-        store();
-        render(true);
-        if (matchMedia("(pointer:fine)").matches && log.length < steps.length)
-          box.focus({ preventScroll: true });
+        accepted = false;
+        controls();
+        const [a, b, name] = plans[j];
+        line.textContent = "正在查看你的需求…";
+        $("status").textContent = "思考中";
+        feed.scrollTop = feed.scrollHeight;
+        function later(ms, fn) {
+          job.timer = setTimeout(() => {
+            if (busy === job) fn();
+          }, ms);
+        }
+        later(540, () => {
+          line.textContent = a + "…";
+          $("status").textContent = a;
+          later(560, () => {
+            line.textContent = b + " · " + name;
+            $("status").textContent = b;
+            later(j === 0 || j === 2 ? 400 : 760, () => {
+              line.remove();
+              $("status").textContent = "整理回覆";
+              const body = result(bot, j, r);
+
+              const chunks = [...body.childNodes];
+              if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                for (let i = chunks.length - 1; i >= 0; i--) {
+                  if (chunks[i].nodeType !== 3) continue;
+                  const bits = chunks[i].textContent.match(/.{1,14}/gu) || [];
+                  if (bits.length > 1)
+                    chunks.splice(
+                      i,
+                      1,
+                      ...bits.map((t) => document.createTextNode(t)),
+                    );
+                }
+              }
+              body.replaceChildren();
+              bot.lastChild.hidden = true;
+              function show() {
+                const follow =
+                  feed.scrollHeight - feed.scrollTop - feed.clientHeight < 130;
+                if (!chunks.length) {
+                  complete(job);
+                  return;
+                }
+                const node = chunks.shift();
+                if (node.nodeType === 1) node.classList.add("appearing");
+                body.append(node);
+                if (follow) feed.scrollTop = feed.scrollHeight;
+                later(node.nodeType === 1 ? 560 : 106, show);
+              }
+              show();
+            });
+          });
+        });
+      }
+      function complete(job) {
+        if (!job || busy !== job) return;
+        clearTimeout(job.timer);
+        const { r, j, bot } = job;
+        const follow =
+          feed.scrollHeight - feed.scrollTop - feed.clientHeight < 150;
+        bot.innerHTML = head;
+        result(bot, j, r);
+        log.push(r);
+        busy = null;
+        idx = 0;
+        persist();
+        workspace();
+        controls();
+        finishCard();
+        if (follow) feed.scrollTop = feed.scrollHeight;
+        checkScroll();
+        if (!$("viewer").open && !document.body.classList.contains("open"))
+          focus();
+      }
+      function cancel() {
+        if (!busy) return;
+        clearTimeout(busy.timer);
+        const r = busy.r;
+        busy = null;
+        return r;
       }
       function undo() {
-        if (!log.length) return;
-        const prev = log.pop();
-        choice = prev.choice;
-        num = prev.num;
+        const prev = cancel() || log.pop();
+        if (!prev) return;
+        idx = choices[log.length].indexOf(prev.choice);
         box.value = prev.msg;
-        dirty = box.value !== suggestion();
-        store();
+        accepted = box.value === suggestion();
+        persist();
         render();
-        feed.scrollTop = feed.scrollHeight;
-        box.focus({ preventScroll: true });
+        focus();
       }
       box.oninput = () => {
-        dirty = !!box.value;
+        accepted = false;
         update();
       };
       box.onkeydown = (e) => {
@@ -1475,7 +1932,6 @@
         if (
           e.key === "Tab" &&
           !e.shiftKey &&
-          valid() &&
           suggestion().startsWith(box.value) &&
           box.value !== suggestion()
         ) {
@@ -1489,38 +1945,40 @@
       };
       $("accept").onclick = accept;
       $("send").onclick = send;
+      $("skip").onclick = () => complete(busy);
+      $("undo").onclick = undo;
       $("reset").onclick = () => {
         if (
-          (log.length || box.value) &&
-          !confirm("清除這次對話並從頭開始？請先匯出要保留的筆記。")
+          (log.length || busy || box.value) &&
+          !confirm("清除本機對話和檔案，回到初始草稿？")
         )
           return;
+        cancel();
+        notes = "";
         log = [];
-        reflection = "";
-        choice = 0;
-        num = "26.31";
         box.value = "";
-        dirty = false;
-        store();
+        idx = 0;
+        accepted = false;
+        persist();
         closeMenu();
         render();
-        box.focus({ preventScroll: true });
+        focus();
       };
       $("menu").onclick = () => document.body.classList.add("open");
       $("shade").onclick = closeMenu;
       document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") closeMenu();
+        if (e.key !== "Escape" || $("viewer").open) return;
+        if (document.body.classList.contains("open")) closeMenu();
+        else if (busy) complete(busy);
       });
       function download() {
-        const notes = [
-          "# 我的 SateLink 開發筆記",
-          "離線教學回放 · " + log.length + " / " + steps.length + " 輪",
+        const lines = [
+          "# SateLink 開發紀錄",
+          "本機開發回放 · 數據來自模擬紀錄",
         ];
-        log.forEach((r, i) => {
-          const s = steps[i],
-            node = document.createElement("div");
-          node.innerHTML = s.reply(r.choice, r.num);
-          node.querySelectorAll(".note").forEach((t) => t.prepend("\n\n"));
+        log.forEach((r, j) => {
+          const node = document.createElement("div");
+          node.innerHTML = steps[j].reply(r.choice, r.num);
           node.querySelectorAll("table").forEach((t) => {
             const rows = Array.from(
               t.rows,
@@ -1543,46 +2001,32 @@
                 "\n\n~~~\n" + t.querySelector("pre").textContent + "\n~~~\n\n",
               ),
             );
-          if (i % 2 === 0) notes.push("## " + chapters[i / 2]);
-          notes.push(
-            "### " + s.question,
-            "我的決定　" + (s.options[r.choice] || r.num + " °C"),
-            "我的提問\n\n" +
-              r.msg
-                .split("\n")
-                .map((x) => "    " + x)
-                .join("\n"),
-            "助教回放\n\n" + node.textContent,
-            "資料來源　" + s.source,
+          lines.push(
+            "## " + plans[j][2],
+            r.msg
+              .split("\n")
+              .map((x) => "    " + x)
+              .join("\n"),
+            node.textContent,
+            steps[j].source,
           );
         });
-        notes.push(
-          "## 我的反思",
-          reflection.trim()
-            ? reflection
-                .split("\n")
-                .map((x) => "    " + x)
-                .join("\n")
-            : "我改變了什麼決定？哪個數字影響了我？下一次我要怎麼驗證？",
-        );
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(
-          new Blob([notes.join("\n\n")], {
-            type: "text/markdown;charset=utf-8",
-          }),
-        );
-        a.download = "SateLink-我的實驗筆記.md";
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        if (notes)
+          lines.push(
+            "## 開發備忘",
+            notes
+              .split("\n")
+              .map((x) => "    " + x)
+              .join("\n"),
+          );
+        saveFile("SateLink-dev.md", lines.join("\n\n"));
       }
-      $("review").onclick = () => {
-        $("notes").scrollIntoView({ block: "center" });
-        $("notes").focus({ preventScroll: true });
-      };
       $("save").onclick = $("export").onclick = download;
+      $("review").onclick = () => {
+        $("notes").focus();
+      };
       render();
-      if (matchMedia("(pointer:fine)").matches && log.length < steps.length)
-        box.focus({ preventScroll: true });
+      focus();
     </script>
   </body>
 </html>

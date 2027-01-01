@@ -5,7 +5,6 @@ const { chromium } = await import(process.env.PLAYWRIGHT || "playwright");
 const browser = await chromium.launch(
   process.env.CHROME ? { channel: "chrome" } : {},
 );
-const url = pathToFileURL("knowledge/lab.html").href;
 try {
   for (const width of [1260, 390]) {
     const phone = width === 390;
@@ -14,11 +13,14 @@ try {
       offline: true,
       hasTouch: phone,
     });
-    page.setDefaultTimeout(4000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(url);
+    page.setDefaultTimeout(6500);
+    await page.goto(pathToFileURL("knowledge/lab.html").href);
+    const click = (s) => (phone ? page.tap(s) : page.click(s));
     const text = page.locator("#text");
+    const accept = () => (phone ? click("#accept") : text.press("Tab"));
+    const send = () => (phone ? click("#send") : text.press("Enter"));
     const check = async () =>
       assert(
         await page.evaluate(
@@ -28,78 +30,86 @@ try {
               document.querySelector("#feed").clientWidth,
         ),
       );
-    const submit = async () => {
-      if (phone) {
-        await page.tap("#accept");
-        await page.tap("#send");
-      } else {
-        await text.press("Tab");
-        assert(await text.inputValue());
-        await text.press("Enter");
-      }
-    };
-    assert.equal(await page.locator("nav button").count(), 9);
     await check();
-    if (!phone) {
-      await text.fill("我想先");
-      await text.press("Tab");
-      assert.match(await text.inputValue(), /三筆/);
-      await text.press("Shift+Enter");
-      await text.pressSequentially("<b>test</b>");
-      await text.press("Enter");
-      assert.equal(await page.locator(".user b").count(), 0);
-    } else {
-      await page.tap(".choice button:nth-child(2)");
-      await submit();
-    }
-    await page.fill("#temp", "327.68");
-    assert(await page.isDisabled("#accept"));
-    await page.fill("#temp", "-0.05");
-    await submit();
-    assert.match(await page.innerText("#round1"), /FB FF/);
-    await page.reload();
-    assert.equal(await page.innerText("#count"), "2 / 18");
-    for (let i = 2; i < 18; i++) {
-      if (phone) await page.locator(".choice button").last().tap();
-      if (i === 15) await page.locator(".choice button").nth(2).click();
-      await submit();
+    await click("#empty button");
+    assert.match(await page.innerText("#source"), /Serial.println/);
+    await click("#closeFile");
+    if (!phone) await text.fill("我有一塊");
+    await accept();
+    assert.match(await text.inputValue(), /Arduino/);
+    await send();
+    assert(await page.isVisible("#waiting"));
+    assert.equal(await page.locator(".turn .console").count(), 0);
+    await click("#undo");
+    assert.equal(await page.locator(".turn").count(), 0);
+    await send();
+    await page.waitForSelector("#round0 .console");
+    await page.waitForSelector("#composer");
+    assert.equal(await page.locator(".turn").count(), 1);
+    for (let i = 1; i < 19; i++) {
+      if (phone && (await page.isVisible("#alt"))) await click("#alt");
+      if (i === 2) {
+        await text.fill("把 327.68 °C 編碼");
+        await send();
+        assert.match(await page.innerText("#hint"), /超出/);
+        await text.fill("幫我算 -0.05 °C <b>test</b>");
+      } else if (i === 16) {
+        await text.fill("停在第 101 秒");
+        await send();
+        assert.match(await page.innerText("#hint"), /截點/);
+        await text.fill("停在第 130 秒");
+      } else await accept();
+      await send();
+      assert(await page.isVisible("#waiting"));
+      if (phone) await click("#skip");
+      else await page.keyboard.press("Escape");
       await check();
-      assert(!(await page.innerText("#thread")).includes("undefined"));
+      const turn = page.locator("#round" + i);
+      assert.equal(await turn.locator(".user b").count(), 0);
+      assert(!(await turn.innerText()).includes("undefined"));
+      if (i === 2) {
+        assert.match(await turn.innerText(), /FB FF/);
+        await page.reload();
+        assert.equal(await page.locator(".turn").count(), 3);
+      }
+      if (i === 16) assert.match(await turn.innerText(), /1,415/);
+      if (i === 4 || i === 10) {
+        await click("#round" + i + " .file");
+        const data = await page.innerText("#source");
+        assert.match(data, i === 4 ? /Telemetry.begin/ : /94.49%/);
+        await click("#closeFile");
+      }
     }
-    assert.match(await page.innerText("#round15"), /1,415/);
     assert(await page.isVisible("#finish"));
-    await page.click("#undo");
-    assert.equal(await page.innerText("#count"), "17 / 18");
-    await page
-      .locator(".choice button")
-      .nth(phone ? 0 : 1)
-      .click();
-    await submit();
-    await page.click("#review");
-    await page.fill("#notes", "我改變了決定，因為 85 筆仍然缺失。");
+    await click("#undo");
+    await click("#alt");
+    await accept();
+    await send();
+    await click("#skip");
+    await click("#review");
+    await page.fill("#notes", "還要再量電流");
     await page.reload();
-    assert.match(await page.inputValue("#notes"), /85 筆/);
+    assert.equal(await page.inputValue("#notes"), "還要再量電流");
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.click("#export"),
+      click("#export"),
     ]);
     const md = fs.readFileSync(await download.path(), "utf8");
     assert(
-      md.includes("18 / 18") &&
+      md.includes("還要再量電流") &&
         md.includes("FB FF") &&
-        md.includes("71.37%") &&
-        md.includes("85 筆仍然缺失"),
+        md.includes("71.37%"),
     );
-    if (phone) await page.tap("#menu");
-    await page.locator("nav button").first().click();
-    assert(await page.isVisible("#latest"));
-    await page.click("#latest");
-    if (phone) await page.tap("#menu");
+    if (phone) await click("#menu");
+    await click("#activity button:last-child");
+    await page.waitForSelector("#latest");
+    await click("#latest");
+    if (phone) await click("#menu");
     page.once("dialog", (d) => d.accept());
-    await page.click("#reset");
-    assert.equal(await page.innerText("#count"), "0 / 18");
+    await click("#reset");
+    assert(await page.isVisible("#empty"));
     assert.deepEqual(errors, []);
-    console.log("Offline conversation OK", width);
+    console.log("Offline workspace OK", width);
     await page.close();
   }
 } finally {
