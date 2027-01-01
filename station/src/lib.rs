@@ -1,5 +1,6 @@
-mod columns;
+pub mod columns;
 mod fec;
+pub mod link;
 pub mod text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
@@ -10,26 +11,20 @@ fn u32at(x: &[u8], i: usize) -> u32 {
     u32::from_le_bytes(x[i..i + 4].try_into().unwrap())
 }
 #[derive(Clone)]
-struct Frame {
-    k: u8,
-    q: u8,
-    id: u32,
-    seq: u32,
-    ms: u32,
-    p: Vec<u8>,
-    raw: Vec<u8>,
+pub struct Frame {
+    pub k: u8,
+    pub q: u8,
+    pub id: u32,
+    pub seq: u32,
+    pub ms: u32,
+    pub p: Vec<u8>,
+    pub raw: Vec<u8>,
 }
-fn parse(x: &[u8]) -> Option<Frame> {
+pub fn parse(x: &[u8]) -> Option<Frame> {
     if x.len() < 21 || !x.starts_with(b"SL\x01") || x.len() != 21 + u16at(x, 17) as usize {
         return None;
     }
-    let mut crc = 65535u16;
-    for &b in &x[2..x.len() - 2] {
-        crc ^= (b as u16) << 8;
-        for _ in 0..8 {
-            crc = (crc << 1) ^ if crc & 32768 != 0 { 4129 } else { 0 }
-        }
-    }
+    let crc = link::crc(&x[2..x.len() - 2]);
     if crc != u16at(x, x.len() - 2) {
         return None;
     }
@@ -60,8 +55,11 @@ fn copied(f: &Frame) -> Option<Frame> {
         parse(b)?
     };
     if g.id != f.id
+        || (kind == 2 && g.k != 228)
         || g.k == 229
-        || (kind >= 3 && (g.k != 228 || g.p.first() != Some(&1) || f.ms.wrapping_sub(g.ms) > 1000))
+        || (kind >= 3
+            && ((g.k != 32 && !(g.k == 228 && g.p.first() == Some(&1)))
+                || f.ms.wrapping_sub(g.ms) > 1000))
     {
         return None;
     }
@@ -86,6 +84,9 @@ fn packets(f: &Frame, groups: &mut BTreeMap<(u32, u8, u32), fec::Group>) -> Opti
 }
 // A single capture is a session. No extrapolation or wall-clock substitution.
 pub fn decode(data: &[u8]) -> String {
+    process(data, |_, _, _| {})
+}
+pub fn process(data: &[u8], mut record: impl FnMut(&Frame, &Frame, bool)) -> String {
     let mut index = BTreeMap::new();
     let mut order = vec![];
     let mut skipped = 0;
@@ -131,7 +132,7 @@ pub fn decode(data: &[u8]) -> String {
     let mut origins = BTreeMap::new();
     let mut rows = vec![];
     let mut events = BTreeSet::new();
-    for key in &order {
+    for (i, key) in order.iter().enumerate() {
         let f = &index[key];
         if f.k == 239 {
             if f.q == 1
@@ -161,9 +162,16 @@ pub fn decode(data: &[u8]) -> String {
                 bad += 1;
                 continue;
             };
-            if !seen.insert((g.id, g.ms, g.q, if g.k >= 234 { 228 } else { g.k }, g.p)) {
+            if !seen.insert((
+                g.id,
+                g.ms,
+                g.q,
+                if g.k >= 234 { 228 } else { g.k },
+                g.p.clone(),
+            )) {
                 continue;
             }
+            record(f, &g, i >= direct);
             let origin = *origins.entry(g.id).or_insert(g.ms);
             for (t, k, src, v) in batch {
                 rows.push((g.id, t.wrapping_sub(origin) as i32, k, src, t, g.q, v));
@@ -217,6 +225,24 @@ mod wasm {
         })
     }
     #[no_mangle]
+    pub extern "C" fn link_exchange(now: u32, reset: u32) -> *const u8 {
+        thread_local! {
+        static LINK:RefCell<super::Receiver>=RefCell::new(super::Receiver::default());
+        static BYTES:RefCell<Vec<u8>>=const{RefCell::new(Vec::new())};
+        }
+        BYTES.with_borrow_mut(|b| {
+            *b = LINK.with_borrow_mut(|link| {
+                if reset != 0 {
+                    *link = super::Receiver::default();
+                }
+                IN.with_borrow(|x| link.update(x, now as u64))
+            });
+            let n = b.len() as u32;
+            b.splice(..0, n.to_le_bytes());
+            b.as_ptr()
+        })
+    }
+    #[no_mangle]
     pub extern "C" fn size() -> usize {
         OUT.with_borrow(|v| v.len())
     }
@@ -224,4 +250,19 @@ mod wasm {
 #[test]
 fn garbage() {
     assert!(decode(b"SL\x01").starts_with("#status,0,3,0,0,0"))
+}
+
+// A receiver owns one independent link per transport. No clock or I/O assumptions.
+#[derive(Default)]
+pub struct Receiver {
+    pub stream: link::Stream,
+    pub feedback: link::Feedback,
+}
+impl Receiver {
+    pub fn update(&mut self, chunk: &[u8], now: u64) -> Vec<u8> {
+        for f in self.stream.feed(chunk, false) {
+            self.feedback.observe(&f)
+        }
+        self.feedback.report(now)
+    }
 }

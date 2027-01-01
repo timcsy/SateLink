@@ -165,7 +165,7 @@
   </style>
   <header>
     <strong>◒ &nbsp;SateLink <small> / 地面站</small></strong
-    ><small>● 本機解碼　WebAssembly　0.16</small>
+    ><small>● 本機解碼　WebAssembly　0.17</small>
   </header>
   <h1 id="name">正在啟動</h1>
   <nav>
@@ -178,6 +178,14 @@
     ><button id="late">模擬 · 10 Hz</button
     ><button id="serial">連接序列埠</button>
   </nav>
+  <p>
+    <input type="checkbox" id="reportLink" />
+    <label
+      for="reportLink"
+      style="background: none; border: 0; color: inherit; padding: 0"
+      >下次二進位連線啟用速率及缺包回報（E7、E9）</label
+    >
+  </p>
   <div id="status" role="status"></div>
   <div id="stats"></div>
   <section hidden id="track">
@@ -204,8 +212,9 @@
   <script type="module">
     const $ = (id) => document.getElementById(id),
       bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-    import { station } from "./client.mjs";
-    const decode = await station(bytes("@WASM@"));
+    import { station, feedback } from "./client.mjs";
+    const wasmBytes = bytes("@WASM@"),
+      decode = await station(wasmBytes);
     const labels = {
       1: "GPS",
       2: "高度 cm",
@@ -271,16 +280,14 @@
           (q & 7) === 1 &&
           (k !== 16 || (+v[4] & 7) === 1) &&
           (k !== 49 || s !== 0);
-        groups
-          .get(key)
-          .push({
-            id,
-            t,
-            k,
-            s,
-            valid,
-            v: v.filter((x) => x !== "").map(Number),
-          });
+        groups.get(key).push({
+          id,
+          t,
+          k,
+          s,
+          valid,
+          v: v.filter((x) => x !== "").map(Number),
+        });
       }
       $("series").replaceChildren();
       for (const key of groups.keys()) option($("series"), key);
@@ -572,7 +579,13 @@
       }
       if (!navigator.serial)
         return alert("此環境無法使用 Web Serial，請改用 Chrome 或匯入檔案。");
-      let port,
+      let writer,
+        tick,
+        pending,
+        link,
+        startTime,
+        lastSend,
+        port,
         last = 0,
         used = 0,
         error = "",
@@ -584,6 +597,34 @@
         await port.open({ baudRate: 115200 });
         reader = port.readable.getReader();
         recording = started = true;
+        $("reportLink").disabled = true;
+        if (!text() && $("reportLink").checked) {
+          link = await feedback(wasmBytes);
+          writer = port.writable.getWriter();
+          startTime = performance.now();
+          pending = [];
+          tick = setInterval(async () => {
+            if (lastSend) return;
+            try {
+              const chunk = new Uint8Array(
+                await new Blob(pending.splice(0)).arrayBuffer(),
+              );
+              const report = link(
+                chunk,
+                Math.floor(performance.now() - startTime),
+              );
+              if (report.length && writer) {
+                lastSend = writer.write(report);
+                await lastSend;
+              }
+            } catch (e) {
+              error = e.message;
+              clearInterval(tick);
+            } finally {
+              lastSend = null;
+            }
+          }, 500);
+        }
         for (const id of ["early", "late", "file", "format"])
           $(id).disabled = true;
         $("serial").textContent = "停止接收";
@@ -595,6 +636,7 @@
             error = "已達容量上限，已停止接收，請保存原始檔。";
             break;
           }
+          if (link) pending.push(value);
           buf.set(value, used);
           used += value.length;
           if (Date.now() - last > 1200) {
@@ -605,6 +647,11 @@
       } catch (e) {
         error = e.message;
       } finally {
+        clearInterval(tick);
+        await lastSend?.catch(() => {});
+        writer?.releaseLock();
+        writer = null;
+        $("reportLink").disabled = false;
         reader?.releaseLock();
         reader = null;
         await port?.close().catch(() => {});

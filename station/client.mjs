@@ -35,3 +35,17 @@ export async function station(wasm) {
     };
   };
 }
+
+// Call with an empty Uint8Array during idle ticks. This never writes to a port.
+export async function feedback(wasm) {
+  const {
+    instance: { exports: m },
+  } = await WebAssembly.instantiate(wasm);
+  return (chunk, elapsedMs, reset = false) => {
+    const ptr = m.input(chunk.length);
+    new Uint8Array(m.memory.buffer, ptr, chunk.length).set(chunk);
+    const p = m.link_exchange(elapsedMs, Number(reset));
+    const len = new DataView(m.memory.buffer).getUint32(p, true);
+    return new Uint8Array(m.memory.buffer, p + 4, len).slice();
+  };
+}
