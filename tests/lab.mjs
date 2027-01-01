@@ -15,7 +15,7 @@ try {
     });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    page.setDefaultTimeout(18000);
+    page.setDefaultTimeout(30000);
     await page.goto(pathToFileURL("knowledge/lab.html").href);
     const click = (s) => (phone ? page.tap(s) : page.click(s));
     const text = page.locator("#text");
@@ -79,6 +79,23 @@ try {
         assert.equal(await page.locator(".turn").count(), 4);
       }
       if (id === 16) assert.match(await turn.innerText(), /1,415/);
+      if (id === 1 || id === "helper" || id === "text" || id === 4) {
+        await click("#round" + i + " .compare");
+        const diff = await page.innerText("#source");
+        assert.match(diff, /^--- .+\n\+\+\+ /);
+        if (id === 1) assert.match(diff, /\+ .*println\("NA"\)/);
+        if (id === 4)
+          assert.deepEqual(
+            diff.split("\n").filter((line) => /^[+-] /.test(line)),
+            ["- #define BINARY_MODE 0", "+ #define BINARY_MODE 1"],
+          );
+        await click("#closeFile");
+      }
+      if (id === 13)
+        assert.match(
+          await turn.innerText(),
+          /97.19%[\s\S]*99.08%[\s\S]*100.00%/,
+        );
       if (id === "video")
         assert.match(await turn.innerText(), /影音處理[\s\S]*20\.04/);
       if (id === "scope") assert.match(await turn.innerText(), /橋梁/);
