@@ -16,6 +16,7 @@ printf 'SENSOR,1,TEMP,-0.05\n' | dist/satelink --text -
 # 另外安裝 Playwright 和 Chromium
 node tests/browser.mjs
 # 另外安裝 Arduino CLI 和 arduino:avr
+arduino-cli lib install SD@1.3.0
 tools/boards.sh
 ~~~
 

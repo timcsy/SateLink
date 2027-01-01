@@ -4,7 +4,7 @@
 
 ## 只用核心重跑
 
-在專案根目錄準備 Rust、C++11、zip、Node.js 22 以上。第一次使用需安裝 WASM 目標。離線頁測試另需 Playwright 和 Chromium，板卡編譯需 Arduino CLI、arduino:avr 及 unzip。
+在專案根目錄準備 Rust、C++11、zip、Node.js 22 以上。第一次使用需安裝 WASM 目標。離線頁測試另需 Playwright 和 Chromium，板卡編譯需 Arduino CLI、arduino:avr、SD 1.3.0 函式庫及 unzip。
 
 ~~~sh
 rustup target add wasm32-unknown-unknown
