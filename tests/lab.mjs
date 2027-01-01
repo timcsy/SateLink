@@ -91,6 +91,26 @@ try {
           );
         await click("#closeFile");
       }
+      if (id === 6)
+        assert.match(
+          await turn.locator(".comparison").innerText(),
+          /−22,350 B[\s\S]*\+11 秒/,
+        );
+      if (id === 11)
+        assert.match(
+          await turn.locator(".comparison").innerText(),
+          /\+7.86 個百分點[\s\S]*−13,694 B/,
+        );
+      if (id === 14)
+        assert.match(
+          await turn.locator(".comparison .cost").innerText(),
+          /−3.86 個百分點/,
+        );
+      if (id === 14)
+        assert.match(
+          await turn.locator(".comparison .gain").innerText(),
+          /\+8.59 個百分點/,
+        );
       if (id === 13)
         assert.match(
           await turn.innerText(),
@@ -120,6 +140,7 @@ try {
         await click("#closeFile");
       }
     }
+    assert.equal(await page.locator(".comparison").count(), 15);
     assert(await page.isVisible("#finish"));
     await click("#undo");
     await click("#alt");
@@ -138,7 +159,8 @@ try {
     assert(
       md.includes("還要再量電流") &&
         md.includes("FB FF") &&
-        md.includes("71.37%"),
+        md.includes("71.37%") &&
+        md.includes("−3.86 個百分點"),
     );
     if (phone) await click("#menu");
     await click("#activity button:last-child");
