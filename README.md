@@ -1,5 +1,5 @@
-# SateLink 0.14
+# SateLink 0.15
 
-Layer fountain repair with unequal protection.
+Deliver progressive event outlines before refinement.
 
 Reconstructed development snapshot with generic identifiers and examples. The original revision is recorded in the commit trailer.
