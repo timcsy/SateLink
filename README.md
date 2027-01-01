@@ -1,5 +1,5 @@
-# SateLink 0.6
+# SateLink 0.7
 
-Encode independent multi-rate sensor streams with column packing.
+Archive raw samples before bandwidth-aware scheduling.
 
 Reconstructed development snapshot with generic identifiers and examples. The original revision is recorded in the commit trailer.
