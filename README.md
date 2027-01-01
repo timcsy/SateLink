@@ -1,5 +1,5 @@
-# SateLink 0.10
+# SateLink 0.11
 
-Reserve positioning bandwidth and add hybrid fallback.
+Adapt redundancy to simplex link conditions.
 
 Reconstructed development snapshot with generic identifiers and examples. The original revision is recorded in the commit trailer.
