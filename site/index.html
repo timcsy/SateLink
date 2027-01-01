@@ -276,7 +276,8 @@ SENSOR,3,TEMP,26.31</pre>
             <h3>讓地面站認得自己取的名字</h3>
             <p>可以先在地面站按「載入 $Science 範例」試看。打開 Arduino 範例 AutoMessage，先用旗標 0 在序列埠監控視窗看 <code>$Science,26.31,1013.2,65.42</code>。把名稱改成你們組的名字，保留開頭的 $。小數點後的零也算格式的一部分。</p>
             <p>關閉監控視窗，只改 <code>BINARY_MODE</code> 為 1，重新上傳。在地面站選 SL 二進位、連接序列埠，看「Message · 文字訊息」。每種訊息第一次執行到 println 時先傳格式，地面站會顯示訊息名稱與 Message ID。若電台支援雙向通訊，請在連線前勾選「格式確認（ACK）」。收到確認後，飛行端會送出暫存的首筆。</p>
-            <p>單向接收可以不勾選。飛行端啟動時最多送三次格式，之後不等待回報。正常傳輸每 48 筆或滿 5 秒後的下一筆重送一次格式，讓中途加入的地面站回填資料。可儲存格式檔，下次預載，免等廣播。</p>
+            <p>每種格式收到確認後，飛行端只送量測資料，每 60 秒才在下一筆附帶一次格式版本公告。新地面站若已開啟回報，就會自動要求補送不認識的格式，並回填之前收到的資料。</p>
+            <p>單向接收可以不勾選。若從開機就沒有回報，飛行端最多嘗試三次，之後每 48 筆或滿 5 秒後的下一筆重送完整格式。若原先已確認，後來才失去回程，同一分頁重連可沿用暫存。新接收器請預載先前儲存的格式檔，並保留原始 .bin。</p>
             <p>自訂訊息逐筆還原，不套用下方固定訊息的降採樣。單位與欄位意義要由團隊約定。舊接收器仍須設定相符的標頭。低頻單筆可能比文字更長。以 10 Hz 連續送出同格式時，同步後每批最多四筆。下載的文字仍是一筆一行。</p>
             <h3>用二進位封包產生 BalloonReceiver 的 Message</h3>
             <p>在<a href="#station">地面站</a>維持「SL 二進位」，開啟 .bin 或連接板子。要先看效果，可在「Message · 文字訊息」按「載入模擬封包」。這會替換目前的檢視，請先保存原始檔。</p>
@@ -499,7 +500,7 @@ else Telemetry.println(temperature, 2);</pre>
               </dd>
               <dt>自訂訊息 AutoMessage</dt>
               <dd>
-                以 <code>Telemetry.print("$Science,")</code> 這樣的固定字串開頭，保留 $ 與自訂名稱。$Temp, 沿用舊格式。接著依序印出 ASCII 文字、十進位整數或 0 到 9 位小數的有限數值，最後呼叫 println。至少要有一個數值。格式上限 80 B，數值區上限 64 B，超過會回報錯誤。每批都從第一筆完整數值開始，後續自動比較原值、差分、位元打包的大小。暫停前用 <code>Telemetry.flush()</code> 送出尾批。若採樣可能中斷，請在主迴圈持續呼叫 <code>Telemetry.poll()</code>，讓等待達 300 ms 的資料送出。若要相容上一版批次地面站，在引入函式庫前設定 <code>#define SATELINK_SCHEMA_SYNC 0</code>。若只支援單筆，設定 <code>#define SATELINK_SCHEMA_BATCH 0</code>。
+                以 <code>Telemetry.print("$Science,")</code> 這樣的固定字串開頭，保留 $ 與自訂名稱。$Temp, 沿用舊格式。接著依序印出 ASCII 文字、十進位整數或 0 到 9 位小數的有限數值，最後呼叫 println。至少要有一個數值。格式上限 80 B，數值區上限 64 B，超過會回報錯誤。每批都從第一筆完整數值開始，後續自動比較原值、差分、位元打包的大小。暫停前用 <code>Telemetry.flush()</code> 送出尾批。若採樣可能中斷，請在主迴圈持續呼叫 <code>Telemetry.poll()</code>，讓等待達 300 ms 的資料送出。若需保持每 48 筆廣播，設定 <code>#define SATELINK_STABLE_SCHEMA 0</code>。若要相容不支援同步的批次地面站，在引入函式庫前設定 <code>#define SATELINK_SCHEMA_SYNC 0</code>。若只支援單筆，設定 <code>#define SATELINK_SCHEMA_BATCH 0</code>。
               </dd>
               <dt>printf(format, seq, value)</dt>
               <dd>

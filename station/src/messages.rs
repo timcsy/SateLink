@@ -188,6 +188,14 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
         }
     }
     let frames_have_format = frames.iter().any(|f| matches!(f.k, 240 | 244));
+    let versions = frames
+        .iter()
+        .filter(|f| f.k == 248 && f.q == 1 && f.p.len() == 8)
+        .count();
+    invalid += frames
+        .iter()
+        .filter(|f| f.k == 248 && (f.q != 1 || !catalog.check_version(&f.p)))
+        .count();
     let mut seen = std::collections::BTreeSet::new();
     let expanded = frames.into_iter().flat_map(|f| {
         let rows = match f.k {
@@ -205,7 +213,7 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
         if *clock.flight.get_or_insert(f.id) != f.id {
             return Err("請分開不同任務");
         }
-        if matches!(f.k, 240 | 244 | 245) {
+        if matches!(f.k, 240 | 244 | 245 | 248 | 249) {
             continue;
         }
         if matches!(f.k, 241 | 243) {
@@ -307,13 +315,13 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
             deadline = t + 180000
         }
     }
-    if raw.is_empty() && pending == 0 && invalid == 0 && !frames_have_format {
+    if raw.is_empty() && pending == 0 && invalid == 0 && !frames_have_format && versions == 0 {
         return Err("沒有定位、指定溫度或已校正的 ADC");
     }
     if start < raw.len() {
         parts.push(raw[start..].to_string())
     }
     Ok(
-        json!({"schemas":catalog.export(),"custom":custom,"pending":pending,"invalid":invalid,"raw":raw,"gps":gps,"timeline":timeline,"parts":parts,"counts":counts,"skipped":skipped,"adc_missing":adc_missing,"errors":reader.errors}),
+        json!({"versions":versions,"schemas":catalog.export(),"custom":custom,"pending":pending,"invalid":invalid,"raw":raw,"gps":gps,"timeline":timeline,"parts":parts,"counts":counts,"skipped":skipped,"adc_missing":adc_missing,"errors":reader.errors}),
     )
 }

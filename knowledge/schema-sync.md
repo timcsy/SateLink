@@ -1,5 +1,7 @@
 # 啟動同步、Message ID 與單向降級
 
+> 本文記錄前版。現行預設請見[穩定飛行與按需同步](stable-flight.md)。
+
 [飛行端狀態機](../arduino/SateLink/src/SchemaSync.h) · [地面站回報](../station/src/link.rs) · [雙向模擬](../tests/schema-sync.mjs) · [前一版批次實驗](schema-batches.md)
 
 ## 操作

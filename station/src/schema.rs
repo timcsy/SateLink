@@ -41,6 +41,19 @@ impl Catalog {
         self.descriptors.insert(id, d.to_vec());
         Ok(())
     }
+    // Never silently use an old cached mapping against a different full version.
+    pub fn check_version(&mut self, p: &[u8]) -> bool {
+        let Some((id, [])) = split(p) else {
+            return false;
+        };
+        if let Some(alias) = self.aliases.get_mut(&binding(p)) {
+            if *alias != Some(id) {
+                *alias = None;
+                return false;
+            }
+        }
+        true
+    }
     // A short reference must have exactly one candidate in this capture.
     pub fn compact(&self, mut f: crate::Frame) -> Result<Vec<crate::Frame>, ()> {
         if f.k == 246 {

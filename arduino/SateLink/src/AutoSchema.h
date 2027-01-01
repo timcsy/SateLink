@@ -20,7 +20,7 @@ class AutoSchema {
       return 1;
     }
   };
-  struct Entry { uint64_t id; uint32_t at; uint8_t age, broadcasts; };
+  using Entry=SchemaSync::Entry;
   Entry cache[4]={};
   uint8_t cursor=0, desc[80], values[64], n=0, m=0;
   uint32_t seq=0;
@@ -73,12 +73,12 @@ class AutoSchema {
   }
   void reset(uint32_t first,SchemaSync::Reader input=nullptr) {
 #if SATELINK_SCHEMA_SYNC
-    sync.reset(input);
+    sync.reset(input,cache);
 #endif
 #if SATELINK_SCHEMA_BATCH
     active=false;
 #endif
-    seq=first; memset(cache,0,sizeof cache); cursor=0; }
+    seq=first; for (auto &e:cache) e=Entry(); cursor=0; }
   void start() { n=1; desc[0]=1; m=0; }
   bool literal(const char *s) {
     if (!s) return false;
@@ -120,13 +120,23 @@ class AutoSchema {
       if (!drain(port,flight,force)) return ShortWrite;
     } else if (!sync.service(port,now,false)) return ShortWrite;
     bool broadcast=!slot || slot->age>=48 || now-slot->at>=5000;
+#if SATELINK_STABLE_SCHEMA
+    if (slot && slot->stable && !slot->requested) {
+      broadcast=false;
+      if (now-slot->at>=60000UL) {
+        if (!sync.version(port,flight,seq,now,id)) return ShortWrite;
+        slot->at=now;
+      }
+    } else if (slot && slot->requested) broadcast=true;
+#endif
     if (broadcast) {
       if (!drain(port,flight,true)) return ShortWrite;
       if (!sync.announce(port,flight,seq,now,id,desc,n,!slot)) return ShortWrite;
       if (!slot) slot=&cache[cursor++%4];
       *slot={id,now,0,0};
     }
-    ++slot->age;
+    // Zero marks an unused slot. Preserve the 4-row boundary across wrap.
+    if (++slot->age==0) slot->age=4;
     bool compact=true;
     for (const auto &e:cache)
       if (e.age && e.id!=id && uint32_t(e.id)==uint32_t(id)) compact=false;

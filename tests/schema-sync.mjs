@@ -1,34 +1,12 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import { createInterface } from "node:readline";
+import { execFileSync } from "node:child_process";
+
 import { messages, feedback, station } from "../station/client.mjs";
 const wasm = fs.readFileSync("dist/satelink.wasm");
 const convert = await messages(wasm),
   decode = await station(wasm);
-const cat = (frames) => Buffer.concat(frames.map((f) => f.b));
-const empty = Buffer.alloc(0);
-function split(buf, at) {
-  const frames = [];
-  for (let pos = 0; pos < buf.length;) {
-    const b = buf.subarray(pos, pos + 21 + buf.readUInt16LE(pos + 17));
-    const k = b[3],
-      ms = b.readUInt32LE(13);
-    const n = [240, 244, 245, 231].includes(k)
-      ? 0
-      : k === 241 || k === 247
-        ? 1
-        : k === 246
-          ? b[23] & 15
-          : k === 243
-            ? b[24]
-            : b[28];
-    assert.equal(b.length, 21 + b.readUInt16LE(17));
-    frames.push({ b, k, ms, n, at: at ?? ms + 100 * Math.max(n - 1, 0) });
-    pos += b.length;
-  }
-  return frames;
-}
+import { radio, split, cat, empty } from "./radio.mjs";
 const legacy = split(execFileSync("dist/fixture", ["8", "1"]));
 const text = execFileSync("dist/fixture", ["8", "0"]).toString();
 const lines = text.trimEnd().split("\r\n");
@@ -39,31 +17,6 @@ const golden = (frames) =>
       Array.from({ length: f.n }, (_, j) => lines[f.ms / 100 + j] + "\r\n"),
     )
     .join("");
-function radio() {
-  const p = spawn("dist/duplex", [], { stdio: ["pipe", "pipe", "inherit"] });
-  const it = createInterface({ input: p.stdout })[Symbol.asyncIterator]();
-  return {
-    async step(at, profile = -1, i = 0, input = empty) {
-      p.stdin.write(
-        at +
-          " " +
-          profile +
-          " " +
-          i +
-          " " +
-          (input.length ? input.toString("hex") : "-") +
-          "\n",
-      );
-      const { value, done } = await it.next();
-      assert(!done, "duplex simulator stopped");
-      const [state, hex] = value.split(" ");
-      return { state: +state, frames: split(Buffer.from(hex, "hex"), at) };
-    },
-    close() {
-      p.stdin.end();
-    },
-  };
-}
 async function flight(kind, count = 160) {
   const tx = radio(),
     link = await feedback(wasm);
@@ -222,37 +175,39 @@ for (const kind of ["ok", "off"]) {
     rateBytes,
   );
 }
-const tx = radio();
-try {
-  const link = await feedback(wasm);
-  const start = await tx.step(0, 8, 0);
-  const map = start.frames[0].b;
-  const broken = Buffer.from(map);
-  broken[30] ^= 1;
-  assert.equal(link(broken, 0).length, 0);
-  assert.equal(link(map.subarray(0, 10), 1).length, 0);
-  const ack = Buffer.from(link(map.subarray(10), 2));
-  assert.equal(ack.length, 29);
-  assert.equal(ack[3], 245);
-  const bad = Buffer.from(ack);
-  bad[20] ^= 1;
-  assert.equal((await tx.step(10, -1, 0, bad)).state, 1);
-  assert.equal((await tx.step(30, -1, 0, ack.subarray(0, 13))).state, 1);
-  const accepted = await tx.step(60, -1, 0, ack.subarray(13));
-  assert.equal(accepted.state, 2);
-  assert.equal(accepted.frames[0].ms, 0);
-  const change = await tx.step(100, 0, 1);
-  assert.equal(change.frames[0].k, 244);
-  assert.equal((await tx.step(130, -1, 0, ack)).state, 1);
-  const second = Buffer.from(link(cat(change.frames), 140));
-  assert.equal((await tx.step(150, -1, 0, second)).state, 2);
-  await tx.step(200, -3, 77);
-  const restart = await tx.step(210, 8, 0);
-  assert.equal(restart.frames[0].b.readUInt32LE(5), 77);
-  assert.equal((await tx.step(220, -1, 0, ack)).state, 1);
-  assert.equal((await tx.step(410)).state, 3);
-} finally {
-  tx.close();
+for (const binary of ["dist/duplex", "dist/stable"]) {
+  const tx = radio(binary);
+  try {
+    const link = await feedback(wasm);
+    const start = await tx.step(0, 8, 0);
+    const map = start.frames[0].b;
+    const broken = Buffer.from(map);
+    broken[30] ^= 1;
+    assert.equal(link(broken, 0).length, 0);
+    assert.equal(link(map.subarray(0, 10), 1).length, 0);
+    const ack = Buffer.from(link(map.subarray(10), 2));
+    assert.equal(ack.length, 29);
+    assert.equal(ack[3], 245);
+    const bad = Buffer.from(ack);
+    bad[20] ^= 1;
+    assert.equal((await tx.step(10, -1, 0, bad)).state, 1);
+    assert.equal((await tx.step(30, -1, 0, ack.subarray(0, 13))).state, 1);
+    const accepted = await tx.step(60, -1, 0, ack.subarray(13));
+    assert.equal(accepted.state, 2);
+    assert.equal(accepted.frames[0].ms, 0);
+    const change = await tx.step(100, 0, 1);
+    assert.equal(change.frames[0].k, 244);
+    assert.equal((await tx.step(130, -1, 0, ack)).state, 1);
+    const second = Buffer.from(link(cat(change.frames), 140));
+    assert.equal((await tx.step(150, -1, 0, second)).state, 2);
+    await tx.step(200, -3, 77);
+    const restart = await tx.step(210, 8, 0);
+    assert.equal(restart.frames[0].b.readUInt32LE(5), 77);
+    assert.equal((await tx.step(220, -1, 0, ack)).state, 1);
+    assert.equal((await tx.step(410)).state, 3);
+  } finally {
+    tx.close();
+  }
 }
 fs.writeFileSync("dist/sync.bin", cat(off.sent));
 console.log("Flight / WASM schema handshake OK");

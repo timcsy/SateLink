@@ -37,10 +37,15 @@ export async function station(wasm) {
 }
 
 // Call with an empty Uint8Array during idle ticks. This never writes to a port.
-export async function feedback(wasm) {
+export async function feedback(wasm, formats = []) {
   const {
     instance: { exports: m },
   } = await WebAssembly.instantiate(wasm);
+  if (m.link_seed) for (const desc of formats) {
+    const ptr=m.input(desc.length);
+    new Uint8Array(m.memory.buffer,ptr,desc.length).set(desc);
+    if(!m.link_seed()) throw Error("無效的格式檔");
+  }
   return (chunk, elapsedMs, reset = false) => {
     const ptr = m.input(chunk.length);
     new Uint8Array(m.memory.buffer, ptr, chunk.length).set(chunk);

@@ -167,6 +167,7 @@ try {
   let end = size;
   while (bin[end + 3] !== 240) end += 21 + bin.readUInt16LE(end + 17);
   for (const reject of [false, true]) {
+    await s.click("#clearFormats");
     await s.evaluate((v) => (window.rejectWrite = v), reject);
     await s.check("#reportLink");
     await s.click("#serial");
@@ -212,6 +213,42 @@ try {
     document.querySelector("#msgCount").textContent.includes("自訂 160"),
   );
   assert.match(await s.innerText("#msgIds"), /Drift.*Message ID/);
+  await s.click("#serial");
+  await s.waitForFunction(() => window.opened === 0);
+  // Reconnect without a map in this tab. No traffic is needed for a known ID.
+  const stable = fs.readFileSync("dist/stable.bin");
+  const head = 21 + stable.readUInt16LE(17);
+  const onlyData = stable.subarray(
+    head,
+    head + 21 + stable.readUInt16LE(head + 17),
+  );
+  assert.equal(onlyData[3], 247);
+  await s.evaluate(() => {
+    window.ack = null;
+  });
+  await s.click("#serial");
+  await s.waitForFunction(() => window.opened === 9600);
+  await sendSync(onlyData);
+  await s.waitForFunction(() =>
+    document.querySelector("#msgCount").textContent.includes("自訂 1"),
+  );
+  assert.equal(await s.evaluate(() => window.ack), null);
+  await s.click("#serial");
+  await s.waitForFunction(() => window.opened === 0);
+  // Erasing cached formats mimics a receiver which has never heard this sender.
+  await s.click("#clearFormats");
+  await s.click("#serial");
+  await s.waitForFunction(() => window.opened === 9600);
+  await sendSync(onlyData);
+  await s.waitForFunction(() => window.ack?.[3] === 249);
+  await s.waitForFunction(() =>
+    document.querySelector("#msgCount").textContent.includes("等待格式 1"),
+  );
+  await sendSync(stable.subarray(0, head));
+  await s.waitForFunction(() => window.ack?.[3] === 245);
+  await s.waitForFunction(() =>
+    document.querySelector("#msgCount").textContent.includes("自訂 1"),
+  );
   await s.click("#serial");
   await s.waitForFunction(() => window.opened === 0);
   assert.deepEqual(errors, []);

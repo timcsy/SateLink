@@ -1,6 +1,6 @@
 # 自訂 Message 與單向格式廣播
 
-> 以下保留當時的實驗與格式。現行預設請見[啟動同步、Message ID 與單向降級](schema-sync.md)。
+> 以下保留當時的實驗與格式。現行預設請見[穩定飛行與按需同步](stable-flight.md)。
 
 [Arduino 範例](../arduino/SateLink/examples/AutoMessage/AutoMessage.ino) · [端對端測試](../tests/schema.mjs) · [實板計時](../tests/SchemaCycles/SchemaCycles.ino)
 

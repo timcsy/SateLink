@@ -101,7 +101,7 @@ pub fn process(data: &[u8], mut record: impl FnMut(&Frame, &Frame, bool)) -> Str
             let n = 21 + u16at(s, 17) as usize;
             if n <= 4096 {
                 if let Some(f) = s.get(..n).and_then(parse) {
-                    if matches!(f.k, 240..=247) {
+                    if matches!(f.k, 240..=249) {
                         messages += 1;
                         s = &s[n..];
                         continue;
@@ -244,10 +244,15 @@ mod wasm {
             v.as_ptr()
         })
     }
+    thread_local! { static LINK:RefCell<super::Receiver>=RefCell::new(super::Receiver::default()); }
+    #[no_mangle]
+    pub extern "C" fn link_seed() -> bool {
+        LINK.with_borrow_mut(|link| IN.with_borrow(|x| link.feedback.seed(x)))
+    }
     #[no_mangle]
     pub extern "C" fn link_exchange(now: u32, reset: u32) -> *const u8 {
         thread_local! {
-        static LINK:RefCell<super::Receiver>=RefCell::new(super::Receiver::default());
+
         static BYTES:RefCell<Vec<u8>>=const{RefCell::new(Vec::new())};
         }
         BYTES.with_borrow_mut(|b| {

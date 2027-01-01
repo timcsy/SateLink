@@ -237,7 +237,7 @@
     <label
       for="reportLink"
       style="background: none; border: 0; color: inherit; padding: 0"
-      >下次二進位連線啟用格式確認（ACK）、速率及缺包回報</label
+      >下次二進位連線啟用格式確認、自動補取格式與適用的速率及缺包回報</label
     >
   </p>
   <div id="status" role="status"></div>
@@ -250,7 +250,7 @@
       <button id="msgDemo">載入模擬封包</button>
       <button id="saveFormats" disabled>儲存訊息格式</button>
       <label>預載格式 <input id="loadFormats" type="file" accept=".json"></label>
-      <button id="clearFormats">清除預載</button>
+      <button id="clearFormats">清除預載與暫存</button>
       <small id="formatState"></small>
       <button id="msgDownload" disabled>下載 SerialPortRx.log</button>
     </div>
@@ -328,10 +328,26 @@
       convertMessages = await messages(wasmBytes);
     const example = bytes("@MESSAGES@");
     let transcript = "";
-    let seed = [], learned = [];
+    let seed = [], learned = [], sessionFormats=[];
+    const cacheKey="satelink.live.formats.v1";
+    try {
+      const saved=JSON.parse(sessionStorage.getItem(cacheKey)||"[]");
+      if(Array.isArray(saved)&&saved.length<=32){
+        convertMessages(example,{schemas:saved});
+        sessionFormats=saved;
+      }
+    } catch {}
+    const serialMaps=()=>seed.concat(sessionFormats);
+    function rememberFormats(list) {
+      const bounded=list.slice(-32);
+      if(JSON.stringify(bounded)===JSON.stringify(sessionFormats))return;
+      sessionFormats=bounded;
+      try {sessionStorage.setItem(cacheKey,JSON.stringify(bounded));} catch {}
+    }
     $("saveFormats").onclick = () => save("schemas.json", JSON.stringify(learned));
     $("clearFormats").onclick = () => {
       seed = [];
+      rememberFormats([]);
       $("loadFormats").value = "";
       $("formatState").textContent = "";
       showMessages();
@@ -389,10 +405,12 @@
         const report = convertMessages(raw, {
           temp,
           interval: +$("msgRate").value,
-          schemas: seed,
+          schemas: source==="serial" ? serialMaps() : seed,
           calibration,
         });
         learned = report.schemas;
+        if(source==="serial" && recording && !seed.length && learned.length)
+          rememberFormats(learned);
         $("msgIds").textContent = learned.slice(0, 12).map(format => {
           const prefix = format.slice(9).findIndex(c => c >= 128);
           const label = String.fromCharCode(...format.slice(9, 9 + prefix)).split(",")[0];
@@ -426,6 +444,8 @@
         if (learned.length || report.pending || report.invalid)
           $("msgCount").textContent += " · 自訂 " + report.custom +
             " · 等待格式 " + report.pending + " · 無效 " + report.invalid;
+        if(report.versions) $("msgCount").textContent+=" · 版本公告 "+report.versions;
+        if(source==="serial"&&sessionFormats.length) $("msgCount").textContent+=" · 本分頁暫存 "+sessionFormats.length;
         if (report.pending && !transcript)
           preview.textContent = "等待格式廣播，收到後會回填。也可以預載格式檔。";
         $("msgDownload").disabled = !transcript;
@@ -918,7 +938,7 @@
         if (!text() && $("reportLink").checked) {
           try {
             writer = port.writable.getWriter();
-            link = await feedback(wasmBytes);
+            link = await feedback(wasmBytes,serialMaps());
           } catch {
             receiveOnly();
           }
@@ -939,6 +959,8 @@
               if (report.length && writer) {
                 lastSend = writer.write(report);
                 await lastSend;
+                if(report[3]===249)
+                  $("linkState").textContent="已請求補送格式 · Message ID "+report[19];
                 if (report[3]===245)
                   $("linkState").textContent = "已送出格式確認 · Message ID " + report[19];
               }

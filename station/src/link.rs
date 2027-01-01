@@ -80,6 +80,11 @@ struct Page {
 #[derive(Default)]
 pub struct Feedback {
     acknowledgments: Vec<u8>,
+    // Only recent bindings, never an unbounded list of radio-supplied IDs.
+    known: BTreeMap<u32, u64>,
+    missing: BTreeMap<u32, (u32, u32)>,
+    last_request: BTreeMap<u32, (u64, u64)>,
+    rate_needed: bool,
     flight: Option<u32>,
     start: Option<u64>,
     total: u64,
@@ -150,13 +155,52 @@ impl Feedback {
             }
         }
     }
+    pub fn seed(&mut self, desc: &[u8]) -> bool {
+        if crate::schema::Catalog::default().learn(desc).is_err() {
+            return false;
+        }
+        let short = u32at(desc, 0);
+        if self.known.len() >= 256 {
+            self.known.clear();
+        }
+        self.known
+            .insert(short, u64::from_le_bytes(desc[..8].try_into().unwrap()));
+        self.missing.remove(&short);
+        self.last_request.remove(&short);
+        true
+    }
     pub fn observe(&mut self, f: &Frame) {
         if self.flight != Some(f.id) {
+            if self.flight.is_some() {
+                self.known.clear();
+            }
             self.flight = Some(f.id);
+            self.missing.clear();
+            self.last_request.clear();
+            self.rate_needed = false;
             self.total = 0
         }
         self.total += f.raw.len() as u64;
-        if f.k == 244 && f.q == 1 && crate::schema::Catalog::default().learn(&f.p).is_ok() {
+        // The Auto Schema transmitter has no rate-control loop. Preserve
+        // E7 reports as soon as any other traffic uses the link.
+        if !matches!(f.k, 242 | 244..=249) {
+            self.rate_needed = true;
+        }
+        if f.q == 1
+            && ((f.k == 248 && f.p.len() == 8)
+                || (f.k == 246 && f.p.len() >= 8)
+                || (f.k == 247 && (5..=68).contains(&f.p.len())))
+        {
+            let short = u32at(&f.p, 0);
+            let unknown = match self.known.get(&short) {
+                Some(id) => f.k == 248 && id.to_le_bytes() != f.p[..8],
+                None => true,
+            };
+            if unknown && self.missing.len() < 16 {
+                self.missing.insert(short, (f.seq, f.ms));
+            }
+        }
+        if f.k == 244 && f.q == 1 && self.seed(&f.p) {
             let ack = wire(245, 1, f.id, f.seq, f.ms, &f.p[..8]);
             if self.acknowledgments.len() < 29 * 16
                 && !self.acknowledgments.chunks_exact(29).any(|a| a == ack)
@@ -164,7 +208,7 @@ impl Feedback {
                 self.acknowledgments.extend(ack);
             }
         }
-        if matches!(f.k, 240..=247) {
+        if matches!(f.k, 240..=249) {
             return;
         }
         let k = (f.id, f.seq);
@@ -213,7 +257,24 @@ impl Feedback {
         let mut out = std::mem::take(&mut self.acknowledgments);
         let dt = now.saturating_sub(*self.start.get_or_insert(now));
         if let Some(id) = self.flight {
-            if dt >= 2000 {
+            // A request is triggered by a new unknown packet, never a timer
+            // alone. Coalesce bursts and stop immediately on receiving a map.
+            for (short, (seq, ms)) in std::mem::take(&mut self.missing) {
+                let delay = if let Some(&(last, interval)) = self.last_request.get(&short) {
+                    if now.saturating_sub(last) < interval {
+                        continue;
+                    }
+                    (interval * 2).min(30000)
+                } else {
+                    1000
+                };
+                if self.last_request.len() >= 256 {
+                    self.last_request.clear();
+                }
+                self.last_request.insert(short, (now, delay));
+                out.extend(wire(249, 1, id, seq, ms, &u64::from(short).to_le_bytes()));
+            }
+            if self.rate_needed && dt >= 2000 {
                 let speed = (self.total * 1000 / dt).min(65535) as u16;
                 self.seq = self.seq.wrapping_add(1);
                 out.extend(wire(231, 1, id, self.seq, now as u32, &speed.to_le_bytes()));

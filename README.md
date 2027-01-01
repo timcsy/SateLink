@@ -27,6 +27,8 @@ tools/boards.sh
 
 [自訂 $Science 與自動格式廣播](knowledge/auto-schema.md) · Arduino 範例 AutoMessage。先寫文字，再只改 BINARY_MODE 切換二進位。
 
+[穩定飛行與按需同步](knowledge/stable-flight.md) · 確認後每分鐘只公告版本。若確認後回程可能中斷，請為備援站預載格式，或在引入 SateLink 前設定 `#define SATELINK_STABLE_SCHEMA 0` 保留週期完整廣播。
+
 [啟動同步、Message ID、ACK 與單向降級](knowledge/schema-sync.md) · [前版批次與差分](knowledge/schema-batches.md)
 
 地面站預設只接收。需要 ACK 時，連線前勾選格式確認。第一筆會暫存，等待確認或完成三次公告。低頻或暫停時請持續呼叫 Telemetry.poll()，結束時呼叫 Telemetry.flush()。新版地面站可讀舊資料。舊批次接收器在引入 SateLink 前設定 `#define SATELINK_SCHEMA_SYNC 0`，僅支援單筆時設定 `#define SATELINK_SCHEMA_BATCH 0`。
