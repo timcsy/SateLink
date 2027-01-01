@@ -57,6 +57,44 @@ void emit(int profile,int i) {
       Telemetry.print(1013.2-i/10.,1);
       Telemetry.print(",");
       Telemetry.println(65.42+i/100.,2);break;
+    case 22: case 23: case 24: {
+      uint32_t seed=1664525U*(0x9e3779b9U*(i+1))+1013904223U;
+      Telemetry.print("$Single,");
+      Telemetry.println(2000+int(profile==22 ? (seed>>27) : profile==23 ? ((i%2)*255) : (seed>>29)));
+      break;
+    }
+    case 16: case 17: case 18: case 19: case 20: {
+      // 12 bounded channels, deterministic noise, rare spikes and sign changes.
+      Telemetry.print("$ADCx,");
+      uint32_t seed=0x9e3779b9U*(i+1);
+      for (int j=0;j<12;++j) {
+        seed=1664525U*seed+1013904223U;
+        int x=2000+j*7;
+        switch(profile) {
+          case 22: case 23: case 24: {
+      uint32_t seed=1664525U*(0x9e3779b9U*(i+1))+1013904223U;
+      Telemetry.print("$Single,");
+      Telemetry.println(2000+int(profile==22 ? (seed>>27) : profile==23 ? ((i%2)*255) : (seed>>29)));
+      break;
+    }
+    case 16: x+=(i+j)%2?255:0; break;
+          case 17: x+=seed>>27; break;
+          case 18: x=seed>>20; break;
+          case 19: x+=seed>>29; if ((i+j)%113==0) x=4095; break;
+          case 20: x=int(seed>>24)-128; break;
+        }
+        if (j) Telemetry.print(",");
+        Telemetry.print(x);
+      }
+      Telemetry.println();break;
+    }
+    case 21:
+      Telemetry.print("$Edge,");
+      Telemetry.print(i%2 ? -0.001:0.001,2);
+      Telemetry.print(",");
+      Telemetry.print(i%2 ? -1000255L:-1000000L);
+      Telemetry.print(",");
+      Telemetry.println(i%2 ? 255:0);break;
     case 14:
       Telemetry.print("$Science,Temperature,Pressure,Humidity,Acceleration,Velocity,");
       Telemetry.println(i);break;

@@ -7,6 +7,16 @@
 
 #include "SchemaSync.h"
 
+// Legacy receivers cannot expand mode 3. Keep the small AVR stack and
+// historical protocol configurations on the original encodings.
+#ifndef SATELINK_SCHEMA_FOR
+#if SATELINK_STABLE_SCHEMA && SATELINK_CAROUSEL == 3 && !defined(__AVR__)
+#define SATELINK_SCHEMA_FOR 1
+#else
+#define SATELINK_SCHEMA_FOR 0
+#endif
+#endif
+
 namespace SateLink {
 // Rows stay in their original sign/magnitude LEB representation until drain.
 // A packet is independently decodable, even after losing the previous packet.
@@ -14,6 +24,9 @@ class SchemaBatch {
   static const uint8_t Columns=12;
   uint8_t data[128], used=0, count=0, fields=0;
   uint16_t offsets[3];
+#if SATELINK_SCHEMA_FOR
+  uint8_t starts[3];
+#endif
   uint32_t first=0;
   uint64_t key=0;
   bool compact=false;
@@ -42,6 +55,50 @@ class SchemaBatch {
     uint64_t last[Columns];
     uint8_t bits[Columns]={};
     const uint8_t *p=data;
+#if SATELINK_SCHEMA_FOR
+    // Walk columns using one cursor per row. Only one min/max pair is live.
+    // Reuse last[] for the minimum until the winning codec is known.
+    const uint8_t *row[4]={data};
+    for (uint8_t r=1;r<count;++r) row[r]=data+starts[r-1];
+    const uint64_t bias=1ULL<<63; // unsigned order, including -0 < +0
+    uint8_t tags[Columns];
+    uint8_t head=starts[0];
+    uint16_t delta=head, baseBytes=0, spanBits=0, total=0;
+    for (uint8_t c=0;c<fields;++c) {
+      uint64_t prev=ordered(read(row[0])), lo=prev^bias, hi=lo;
+      uint8_t index=0;
+      for (uint8_t r=1;r<count;++r) {
+        uint64_t v=ordered(read(row[r])), u=v^bias;
+        if (u<lo) { lo=u; index=r; }
+        if (u>hi) hi=u;
+        uint8_t w=width(difference(v,prev));
+        prev=v;
+        if (bits[c]<w) bits[c]=w;
+        delta+=w ? (w+6)/7 : 1;
+      }
+      total+=bits[c];
+      uint8_t w=width(hi-lo);
+      // A 64-bit span cannot fit the six-bit width. Use a legacy encoding.
+      if (w==64) baseBytes=sizeof data + 1;
+      tags[c]=(index<<6)|w;
+      spanBits+=w;
+      last[c]=lo^bias;
+      uint64_t base=(last[c]<<1)^(0ULL-(last[c]>>63));
+      baseBytes+=base ? (width(base)+6)/7 : 1;
+    }
+    uint16_t packed=head+fields+(total*(count-1)+7)/8;
+    uint16_t cost=baseBytes+fields+(spanBits*(count-1)+7)/8;
+    uint8_t pos=0;
+    if (cost<used && cost<delta && cost<packed) {
+      mode=3;
+      for (uint8_t c=0;c<fields;++c) {
+        uint64_t x=(last[c]<<1)^(0ULL-(last[c]>>63));
+        do { out[pos++]=(x&127)|(x>=128?128:0); x>>=7; } while(x);
+        bits[c]=tags[c]&63;
+      }
+      memcpy(out+pos,tags,fields); pos+=fields;
+    }
+#else
     for (uint8_t c=0;c<fields;++c) last[c]=ordered(read(p));
     uint8_t head=p-data;
     uint16_t delta=head;
@@ -55,17 +112,30 @@ class SchemaBatch {
     uint16_t total=0;
     for (uint8_t c=0;c<fields;++c) total+=bits[c];
     uint16_t packed=head+fields+(total*(count-1)+7)/8;
-    if (used<=delta && used<=packed) { memcpy(out,data,used); return used; }
-    mode=delta<=packed ? 1 : 2;
-    p=data;
-    for (uint8_t c=0;c<fields;++c) last[c]=ordered(read(p));
-    memcpy(out,data,head);
-    uint8_t pos=head;
-    if (mode==2) { memcpy(out+pos,bits,fields); pos+=fields; }
+    uint8_t pos;
+#endif
+    if (mode!=3) {
+      if (used<=delta && used<=packed) { memcpy(out,data,used); return used; }
+      mode=delta<=packed ? 1 : 2;
+      p=data;
+      for (uint8_t c=0;c<fields;++c) last[c]=ordered(read(p));
+      memcpy(out,data,head);
+      pos=head;
+      if (mode==2) { memcpy(out+pos,bits,fields); pos+=fields; }
+    }
     uint8_t bit=0;
-    for (uint8_t r=1;r<count;++r) for (uint8_t c=0;c<fields;++c) {
-      uint64_t v=ordered(read(p)), d=difference(v,last[c]);
-      last[c]=v;
+    for (uint8_t r=mode==3?0:1;r<count;++r) for (uint8_t c=0;c<fields;++c) {
+      uint64_t v=ordered(read(p)),d;
+#if SATELINK_SCHEMA_FOR
+      if (mode==3) {
+        if (r==(tags[c]>>6)) continue; // minimum row is implicit
+        d=v-last[c];
+      } else
+#endif
+      {
+        d=difference(v,last[c]);
+        last[c]=v;
+      }
       if (mode==1) {
         do { out[pos++]=(d&127)|(d>=128?128:0); d>>=7; } while(d);
       } else {
@@ -95,6 +165,9 @@ class SchemaBatch {
       compact=stable; first=now; key=id; fields=0;
       for(uint8_t i=0;i<len;++i) if (!(values[i]&128)) ++fields;
     } else offsets[count-1]=now-first;
+#if SATELINK_SCHEMA_FOR
+    if (count) starts[count-1]=used;
+#endif
     memcpy(data+used,values,len); used+=len; ++count;
   }
   bool drain(Print &port,uint32_t flight,uint32_t &seq) {

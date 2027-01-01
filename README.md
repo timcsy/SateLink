@@ -29,7 +29,7 @@ tools/boards.sh
 
 地面站預設只接收。支援雙向電台時，連線前可勾選格式確認。收到 ACK 後，搭載式 XOR 輪播會把格式碎片放進量測封包，所有格式每分鐘共用 29 B。若從開機就沒有回程，飛行端會定期重送完整格式。換站時繼續接收，驗證後會回填已收到的資料。請保存原始 .bin。
 
-低頻或暫停時持續呼叫 `Telemetry.poll()`，結束時呼叫 `Telemetry.flush()`。新版地面站可讀舊資料。[舊接收器相容設定與歷代實驗](knowledge/carousel.md)
+低頻或暫停時持續呼叫 `Telemetry.poll()`，結束時呼叫 `Telemetry.flush()`。新版地面站可讀舊資料。Teensy 會自動比較 [FOR 基準值編碼](knowledge/for.md) 和既有策略。請先更新地面站，仍使用 306cfdb 接收器時，在引入函式庫前設定 `#define SATELINK_SCHEMA_FOR 0`。[舊接收器相容設定與歷代實驗](knowledge/carousel.md)
 
 開啟[訊息範例](https://timcsy.github.io/SateLink/station.html#messages)或離線地面站，在 SL 二進位模式匯入檔案。
 選擇逐封包或時間窗，下載 SerialPortRx.log。命令列與瀏覽器使用同一份 Rust 格式化程式。

@@ -170,12 +170,22 @@ pub fn expand(f: &crate::Frame) -> Result<Vec<crate::Frame>, ()> {
         return Err(());
     }
     let (mode, n, cols) = (p[8], p[9] as usize, p[10] as usize);
-    if mode > 2 || !(2..=4).contains(&n) || !(1..=64).contains(&cols) || (mode != 0 && cols > 12) {
+    if mode > 3 || !(2..=4).contains(&n) || !(1..=64).contains(&cols) || (mode != 0 && cols > 12) {
         return Err(());
     }
     let mut v = p.get(11 + 2 * (n - 1)..).ok_or(())?;
     let mut prior = [0u64; 64];
     let mut widths = &[][..];
+    if mode == 3 {
+        for base in &mut prior[..cols] {
+            *base = ordered(leb(&mut v)?);
+        }
+        widths = v.get(..cols).ok_or(())?;
+        if widths.iter().any(|tag| usize::from(tag >> 6) >= n) {
+            return Err(());
+        }
+        v = &v[cols..];
+    }
     let (mut bit, mut prev_ms, mut total) = (0, 0, 0);
     let mut rows = Vec::with_capacity(n);
     for r in 0..n {
@@ -197,11 +207,18 @@ pub fn expand(f: &crate::Frame) -> Result<Vec<crate::Frame>, ()> {
         }
         let mut row = p[..8].to_vec();
         for c in 0..cols {
-            let x = if r == 0 || mode != 2 {
+            let x = if mode < 2 || (mode == 2 && r == 0) {
                 leb(&mut v)?
             } else {
                 let mut x = 0u64;
-                for j in 0..widths[c] {
+                let width = if mode != 3 {
+                    widths[c]
+                } else if usize::from(widths[c] >> 6) == r {
+                    0
+                } else {
+                    widths[c] & 63
+                };
+                for j in 0..width {
                     x |= (((v.first().ok_or(())? >> bit) & 1) as u64) << j;
                     bit += 1;
                     if bit == 8 {
@@ -211,7 +228,10 @@ pub fn expand(f: &crate::Frame) -> Result<Vec<crate::Frame>, ()> {
                 }
                 x
             };
-            let mut code = if r == 0 || mode == 0 {
+            let mut code = if mode == 3 {
+                let value = (prior[c] as i64).checked_add(x as i64).ok_or(())? as u64;
+                (value << 1) ^ 0u64.wrapping_sub(value >> 63)
+            } else if r == 0 || mode == 0 {
                 prior[c] = ordered(x);
                 x
             } else {
@@ -296,11 +316,27 @@ fn strict_batches() {
     let valid = [2, 2, 1, 10, 0, 1, 1, 0];
     let rows = check(&valid).unwrap();
     assert_eq!((rows[1].ms, rows[1].seq, rows[1].p[8]), (9, 0, 1));
+    // Base -0 in row 1, offset 1 in row 0 gives +0. No signed rounding.
+    let reference = [3, 2, 1, 10, 0, 1, 65, 1];
+    let rows = check(&reference).unwrap();
+    assert_eq!((rows[0].p[8], rows[1].p[8]), (0, 1));
+    for n in 0..reference.len() {
+        assert!(check(&reference[..n]).is_err());
+    }
+    for (at, value) in [(6, 129), (7, 3)] {
+        let mut bad = reference;
+        bad[at] = value;
+        assert!(check(&bad).is_err());
+    }
+    let mut overflow = vec![3, 2, 1, 10, 0, 254];
+    overflow.extend([255; 8]);
+    overflow.extend([1, 1, 1]);
+    assert!(check(&overflow).is_err());
     for n in 0..valid.len() {
         assert!(check(&valid[..n]).is_err());
     }
     for (i, x) in [
-        (0, 3),
+        (0, 4),
         (1, 1),
         (1, 5),
         (2, 0),

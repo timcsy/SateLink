@@ -500,7 +500,7 @@ else Telemetry.println(temperature, 2);</pre>
               </dd>
               <dt>自訂訊息 AutoMessage</dt>
               <dd>
-                以 <code>Telemetry.print("$Science,")</code> 這樣的固定字串開頭，保留 $ 與自訂名稱。$Temp, 沿用舊格式。接著依序印出 ASCII 文字、十進位整數或 0 到 9 位小數的有限數值，最後呼叫 println。至少要有一個數值。格式上限 80 B，數值區上限 64 B，超過會回報錯誤。每批都從第一筆完整數值開始，後續自動比較原值、差分、位元打包的大小。暫停前用 <code>Telemetry.flush()</code> 送出尾批。若採樣可能中斷，請在主迴圈持續呼叫 <code>Telemetry.poll()</code>，讓等待達 300 ms 的資料送出。若需保持每 48 筆廣播，設定 <code>#define SATELINK_STABLE_SCHEMA 0</code>。若要相容不支援同步的批次地面站，在引入函式庫前設定 <code>#define SATELINK_SCHEMA_SYNC 0</code>。若只支援單筆，設定 <code>#define SATELINK_SCHEMA_BATCH 0</code>。
+                以 <code>Telemetry.print("$Science,")</code> 這樣的固定字串開頭，保留 $ 與自訂名稱。$Temp, 沿用舊格式。接著依序印出 ASCII 文字、十進位整數或 0 到 9 位小數的有限數值，最後呼叫 println。至少要有一個數值。格式上限 80 B，數值區上限 64 B，超過會回報錯誤。每批可獨立解碼，會自動比較原值、差分、位元打包的大小。Teensy 新版還會試用每欄最小值當基準（FOR），只有整批真的更短才用。仍保留原來的小數位數，請搭配同版地面站。暫停前用 <code>Telemetry.flush()</code> 送出尾批。若採樣可能中斷，請在主迴圈持續呼叫 <code>Telemetry.poll()</code>，讓等待達 300 ms 的資料送出。若需保持每 48 筆廣播，設定 <code>#define SATELINK_STABLE_SCHEMA 0</code>。若要相容不支援同步的批次地面站，在引入函式庫前設定 <code>#define SATELINK_SCHEMA_SYNC 0</code>。若只支援單筆，設定 <code>#define SATELINK_SCHEMA_BATCH 0</code>。
               </dd>
               <dt>printf(format, seq, value)</dt>
               <dd>

@@ -27,6 +27,7 @@ c++ -std=c++11 -O2 -Itests/print -Iarduino/SateLink/src tests/print/fixture.cpp 
 node tests/schema-sync.mjs
 node tests/stable.mjs
 node tests/carousel.mjs
+tools/for.sh
 for flag in 0 1; do
   c++ -std=c++11 -O2 -DBINARY_MODE=$flag -Itests/print -Iarduino/SateLink/src tests/print/student.cpp -o dist/student-$flag
 done

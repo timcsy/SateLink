@@ -62,6 +62,12 @@ try {
     assert.equal((await save("msgDownload", late)).toString(), restored);
     assert.deepEqual(await save("raw", late), received);
   }
+  const adc = fs.readFileSync("dist/for/adc.bin");
+  await late.setInputFiles("#file", "dist/for/adc.bin");
+  await late.waitForFunction(() =>
+    document.querySelector("#msgCount").textContent.includes("自訂 1800"),
+  );
+  assert.equal((await save("msgDownload", late)).toString(), convert(adc).raw);
   await late.close();
   await p.setViewportSize({ width: 390, height: 844 });
   assert(

@@ -25,12 +25,23 @@ struct Sink : Print {
     return 1;
   }
 } sink;
-void measure(bool binary,bool reply=false) {
+void measure(bool binary,bool reply=false,bool adc=false) {
   sink.reply=reply; sink.cursor=29;
   Telemetry.begin(sink,binary);
   sink.bytes=0;
   const uint32_t start=ARM_DWT_CYCCNT;
   for (int i=0;i<10000;++i) {
+    if (adc) {
+      Telemetry.print("$ADCx,");
+      uint32_t seed=0x9e3779b9U*(i+1);
+      for (int j=0;j<12;++j) {
+        seed=1664525U*seed+1013904223U;
+        if (j) Telemetry.print(",");
+        Telemetry.print(2000+j*7+int(seed>>27));
+      }
+      Telemetry.println();
+      continue;
+    }
     Telemetry.print("$Science,");
     Telemetry.print(26.31f+(i%100)*0.01f,2);
     Telemetry.print(",");
@@ -40,8 +51,8 @@ void measure(bool binary,bool reply=false) {
   }
   Telemetry.flush();
   uint32_t cycles=ARM_DWT_CYCCNT-start;
-  Serial.printf("binary=%d ack=%d cycles/line=%.2f bytes/line=%.2f errors=%lu\r\n",
-    binary,reply,cycles/10000.,sink.bytes/10000.,(unsigned long)Telemetry.errors());
+  Serial.printf("binary=%d ack=%d adc=%d cycles/line=%.2f bytes/line=%.2f errors=%lu\r\n",
+    binary,reply,adc,cycles/10000.,sink.bytes/10000.,(unsigned long)Telemetry.errors());
 }
 void setup() {
   Serial.begin(115200);
@@ -53,5 +64,6 @@ void loop() {
   measure(false);
   measure(true);
   measure(true,true);
+  measure(true,true,true);
   delay(3000);
 }
