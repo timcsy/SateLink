@@ -1,5 +1,5 @@
-# SateLink 0.4
+# SateLink 0.5
 
-Reduce encoding cost and optimize sample timing.
+Add lossless packed temperature batches and second differences.
 
 Reconstructed development snapshot with generic identifiers and examples. The original revision is recorded in the commit trailer.
