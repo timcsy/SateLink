@@ -47,19 +47,22 @@ try {
     await page.waitForSelector("#composer");
     assert.equal(await page.locator(".turn").count(), 1);
     let draft;
-    for (let i = 1; i < 28; i++) {
+    const order = await page.evaluate(() => steps.map((s) => s.id));
+    assert.equal(order.length, 33);
+    for (let i = 1; i < order.length; i++) {
+      const id = order[i];
       if (phone && (await page.isVisible("#alt"))) await click("#alt");
       if (i === 3) {
         await text.fill("把 327.68 °C 編碼");
         await send();
         assert.match(await page.innerText("#hint"), /超出/);
         await text.fill("幫我算 -0.05 °C <b>test</b>");
-      } else if (i === 25) {
+      } else if (id === 16) {
         await text.fill("停在第 101 秒");
         await send();
         assert.match(await page.innerText("#hint"), /截點/);
         await text.fill("停在第 130 秒");
-      } else if (i === 9 && phone)
+      } else if (id === "name" && phone)
         await text.fill("我想叫 LinkOut，之後我就用 LinkOut.print。");
       else await accept();
       await send();
@@ -75,14 +78,17 @@ try {
         await page.reload();
         assert.equal(await page.locator(".turn").count(), 4);
       }
-      if (i === 25) assert.match(await turn.innerText(), /1,415/);
-      if (i === 8) assert.match(await turn.innerText(), /遙測/);
-      if (i < 8)
+      if (id === 16) assert.match(await turn.innerText(), /1,415/);
+      if (id === "video")
+        assert.match(await turn.innerText(), /影音處理[\s\S]*20\.04/);
+      if (id === "scope") assert.match(await turn.innerText(), /橋梁/);
+      if (id === "proposal") assert.match(await turn.innerText(), /遙測/);
+      if (i < order.indexOf("proposal"))
         assert.doesNotMatch(await page.innerText("#feed"), /Telemetry/);
-      if ([10, 11, 18].includes(i)) {
+      if (["text", 4, 10].includes(id)) {
         await click("#round" + i + " .file");
         const data = await page.innerText("#source");
-        if (i === 18) assert.match(data, /94.49%/);
+        if (id === 10) assert.match(data, /94.49%/);
         else {
           assert(
             data.includes(
@@ -90,7 +96,7 @@ try {
             ),
           );
           assert(data.includes("-0.05"));
-          if (i === 10) draft = data;
+          if (id === "text") draft = data;
           else
             assert.equal(data, draft.replace("BINARY_MODE 0", "BINARY_MODE 1"));
         }
