@@ -50,6 +50,14 @@ fn main() -> io::Result<()> {
             "custom={} pending={} invalid={}",
             report["custom"], report["pending"], report["invalid"]
         );
+        if let Some(bytes) = report["octets"].as_array().filter(|b| !b.is_empty()) {
+            return io::stdout().write_all(
+                &bytes
+                    .iter()
+                    .map(|x| x.as_u64().unwrap() as u8)
+                    .collect::<Vec<_>>(),
+            );
+        }
         return io::stdout().write_all(report["raw"].as_str().unwrap().as_bytes());
     }
     let report = if text {

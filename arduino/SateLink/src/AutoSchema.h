@@ -83,20 +83,75 @@ class AutoSchema {
 #endif
     seq=first; for (auto &e:cache) e=Entry(); cursor=0; }
   void start() { n=1; desc[0]=1; m=0; }
+  // Whole-line CSV is eligible only when our decimal renderer reproduces
+  // every byte. Leave padding, quotes, exponent notation and blanks intact.
+  bool csv(const char *s) {
+    start();
+    const char *p=s;
+    if (*p!='$') return false;
+    while (*p && *p!=',') {
+      if (*p<33 || *p>126 || n>=sizeof desc) return false;
+      desc[n++]=*p++;
+    }
+    if (n<3 || *p!=',') return false;
+    while (*p) {
+      if (*p++!=',' || n>=sizeof desc) return false;
+      desc[n++]=',';
+      bool neg=*p=='-';
+      if(neg) ++p;
+      if(*p<'0'||*p>'9'||(*p=='0' && p[1]>='0' && p[1]<='9')) return false;
+      uint64_t x=0;
+      uint8_t places=0, digits=0;
+      bool decimal=false;
+      while (*p && *p!=',') {
+        if(*p=='.' && !decimal){decimal=true;++p;continue;}
+        if(*p<'0'||*p>'9'||++digits>18) return false;
+        if(decimal && ++places>9) return false;
+        x=x*10+(*p++-'0');
+      }
+      if((decimal && !places) || !number(x,neg,places)) return false;
+    }
+    return m!=0;
+  }
+  bool hasValues() const { return m!=0; }
+  // Materialize only on fallback, using the original rounded digits.
+  void replay(Print &dst) const {
+    uint8_t pos=0;
+    for (uint8_t i=1;i<n;i++) {
+      if(desc[i]<128) {dst.write(desc[i]);continue;}
+      uint64_t x=0;
+      for(unsigned shift=0;pos<m && shift<64;shift+=7) {
+        uint8_t b=values[pos++];
+        x|=uint64_t(b&127)<<shift;
+        if(!(b&128)) break;
+      }
+      if(x&1) dst.write('-');
+      x>>=1;
+      uint8_t digits=desc[i]-128;
+      char text[24];uint8_t size=0;
+      do {
+        if(digits && size==digits) text[size++]='.';
+        text[size++]=char('0'+x%10);x/=10;
+      } while(x || size<=digits);
+      while(size) dst.write(text[--size]);
+    }
+  }
   bool literal(const char *s) {
     if (!s) return false;
+    const uint8_t before=n;
     while (*s) {
-      if (*s<32 || *s>126 || n==sizeof desc) return false;
+      if (*s<32 || *s>126 || n==sizeof desc) { n=before; return false; }
       desc[n++]=*s++;
     }
     return true;
   }
   bool number(uint64_t magnitude,bool negative,uint8_t places=0) {
     if (n==sizeof desc || magnitude>UINT64_MAX/2) return false;
+    const uint8_t before=m;
     desc[n++]=128+places;
     uint64_t code=magnitude*2+negative;
     do {
-      if (m==sizeof values) return false;
+      if (m==sizeof values) {--n; m=before; return false;}
       values[m++]=(code&127)|(code>=128?128:0);
       code>>=7;
     } while (code);

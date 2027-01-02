@@ -333,7 +333,7 @@
       decode = await station(wasmBytes),
       convertMessages = await messages(wasmBytes);
     const example = bytes("@MESSAGES@");
-    let transcript = "";
+    let transcript = "", transcriptBytes;
     let seed = [], learned = [], sessionFormats=[];
     const cacheKey="satelink.live.formats.v1";
     try {
@@ -425,6 +425,7 @@
         }).join(" ／ ");
         $("saveFormats").disabled = !learned.length;
         transcript = report.raw;
+        transcriptBytes = report.octets?.length ? new Uint8Array(report.octets) : new TextEncoder().encode(transcript);
         const [temperature, adc, gps] = report.counts;
         $("msgCount").textContent =
           "溫度 " +
@@ -434,7 +435,7 @@
           " · 定位 " +
           gps +
           " · " +
-          transcript.length +
+          transcriptBytes.length +
           " B" +
           (demo
             ? " · 模擬校正 0.0025 V／計數"
@@ -462,7 +463,7 @@
     }
     for (const id of ["msgRate", "msgTemp", "msgCal"])
       $(id).oninput = showMessages;
-    $("msgDownload").onclick = () => save("SerialPortRx.log", transcript);
+    $("msgDownload").onclick = () => save("SerialPortRx.log", transcriptBytes);
     $("customDemo").onclick = () => {
       if (recording) return;
       source = "demo";

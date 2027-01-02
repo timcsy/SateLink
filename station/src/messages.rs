@@ -144,6 +144,9 @@ pub fn preview(data: &[u8]) -> Result<Value, &'static str> {
     };
     let mut updates = vec![];
     for (id, n, ms, k, q, rows) in frames {
+        if matches!(k, 112 | 240..=254) {
+            continue;
+        }
         if !clock.advance(id, n, ms)? || !matches!(k, 32 | 35 | 64 | 226..=228) {
             continue;
         }
@@ -252,10 +255,31 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
             Vec::new()
         })
     });
+    let mut assembly = crate::transcript::Assembly::default();
+    let mut binary = std::collections::BTreeMap::new();
     let mut bad_quality = 0;
     for (ordinal, f) in expanded.enumerate() {
         if *clock.flight.get_or_insert(f.id) != f.id {
             return Err("請分開不同任務");
+        }
+        if f.k == 112 {
+            let fixed = clock.seq.take();
+            clock.advance(f.id, f.seq, f.ms)?;
+            clock.seq = fixed;
+            match assembly.accept(&f) {
+                Ok(Some(bytes)) => {
+                    let key = (clock.elapsed, ordinal + 1);
+                    let line = String::from_utf8_lossy(&bytes).into_owned();
+                    if line.as_bytes() != bytes {
+                        binary.insert(key, bytes);
+                    }
+                    buckets.insert(key, [None, None, None, Some(line)]);
+                    custom += 1;
+                }
+                Ok(None) => (),
+                Err(_) => bad_quality += 1,
+            }
+            continue;
         }
         if matches!(f.k, 240 | 244 | 245 | 248 | 249) {
             continue;
@@ -291,6 +315,26 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
             skipped += 1;
             continue;
         }
+        // Optional application profile for canonical sequenced temperatures.
+        // Otherwise keep the legacy interval-based temperature export.
+        if f.k == 35 && f.p.len() == 3 && f.p[0] == temp && matches!(f.q, 1 | 4) {
+            if let Some(prefix) = c["sequence_prefix"].as_str().filter(|s| {
+                !s.is_empty()
+                    && s.len() <= 24
+                    && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            }) {
+                let raw = i16::from_le_bytes([f.p[1], f.p[2]]);
+                let val = if f.q == 4 {
+                    "NA".to_string()
+                } else {
+                    format!("{:.2}", raw as f64 / 100.)
+                };
+                let text = format!("{prefix},{},TEMP,{val}\r\n", f.seq);
+                buckets.insert((clock.elapsed, ordinal + 1), [None, None, None, Some(text)]);
+                custom += 1;
+                continue;
+            }
+        }
         if !matches!(f.k, 32 | 35 | 64 | 226..=228) {
             continue;
         }
@@ -317,28 +361,44 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
         }
     }
     invalid += bad_quality;
+    pending += usize::from(assembly.incomplete());
+    let mut octets = Vec::<u8>::new();
     let mut raw = String::new();
     let mut gps = String::new();
     let mut timeline = String::from("offset_ms,start,length\r\n");
+    let mut part_ends = Vec::<usize>::new();
     let mut parts = vec![];
     let (mut start, mut deadline) = (0, 180000);
     let mut counts = [0; 3];
-    for ((t, _), lines) in buckets {
+    for ((t, ordinal), lines) in buckets {
         if lines.iter().all(Option::is_none) {
             continue;
         }
         if t >= deadline {
             if start < raw.len() {
+                part_ends.push(octets.len());
                 parts.push(raw[start..].to_string());
                 start = raw.len()
             }
             deadline += ((t - deadline) / 180000 + 1) * 180000
         }
-        let offset = raw.len();
+        let offset = if binary.is_empty() {
+            raw.len()
+        } else {
+            octets.len()
+        };
         for (i, line) in lines.iter().enumerate() {
             if let Some(text) = line {
                 if i < 3 {
                     counts[i] += 1;
+                }
+                if !binary.is_empty() {
+                    octets.extend(
+                        binary
+                            .get(&(t, ordinal))
+                            .map(Vec::as_slice)
+                            .unwrap_or(text.as_bytes()),
+                    );
                 }
                 raw.push_str(text);
                 if i == 2 {
@@ -352,8 +412,14 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
                 }
             }
         }
-        timeline.push_str(&format!("{t},{offset},{}\r\n", raw.len() - offset));
+        let end = if binary.is_empty() {
+            raw.len()
+        } else {
+            octets.len()
+        };
+        timeline.push_str(&format!("{t},{offset},{}\r\n", end - offset));
         if raw.len() - start >= 512000 {
+            part_ends.push(octets.len());
             parts.push(raw[start..].to_string());
             start = raw.len();
             deadline = t + 180000
@@ -363,9 +429,10 @@ pub fn convert(data: &[u8], c: &Value) -> Result<Value, &'static str> {
         return Err("沒有定位、指定溫度或已校正的 ADC");
     }
     if start < raw.len() {
+        part_ends.push(octets.len());
         parts.push(raw[start..].to_string())
     }
     Ok(
-        json!({"versions":versions,"schemas":catalog.export(),"custom":custom,"pending":pending,"invalid":invalid,"raw":raw,"gps":gps,"timeline":timeline,"parts":parts,"counts":counts,"skipped":skipped,"adc_missing":adc_missing,"errors":reader.errors}),
+        json!({"part_ends":part_ends,"octets":octets,"versions":versions,"schemas":catalog.export(),"custom":custom,"pending":pending,"invalid":invalid,"raw":raw,"gps":gps,"timeline":timeline,"parts":parts,"counts":counts,"skipped":skipped,"adc_missing":adc_missing,"errors":reader.errors}),
     )
 }

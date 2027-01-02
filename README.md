@@ -1,5 +1,7 @@
 # SateLink 0.18
 
+[Arduino 輸出、NMEA 與原文保留](knowledge/transcript.md)
+
 [中文入門指南](https://timcsy.github.io/SateLink/) · [實作教學](https://timcsy.github.io/SateLink/#tutorial) · [規格參考](https://timcsy.github.io/SateLink/#reference) · [地面站](https://timcsy.github.io/SateLink/#station) · [開發體驗](https://timcsy.github.io/SateLink/#development) · [離線版](knowledge/lab.html) 可下載後直接用瀏覽器開啟。按 Tab 採納提問，按 Enter 送出。
 [版本與提交對照](knowledge/revisions.md)
 

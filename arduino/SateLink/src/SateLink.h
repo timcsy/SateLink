@@ -1,8 +1,11 @@
 #pragma once
 #include <Arduino.h>
 #include <new>
+#include <math.h>
+#include <stdlib.h>
 #include "FastPrint.h"
 #include "AutoSchema.h"
+#include "Transcript.h"
 #include "TemperatureBatch.h"
 #include "SensorStream.h"
 #include "SateLinkSignal.h"
@@ -14,12 +17,6 @@ using namespace SateLinkText;
 
 // A single bound channel. Use FastPrint directly for custom/multiple streams.
 class Channel {
-  struct Route {
-    Status submit(Channel &link, const Reading &s) {
-      return link.send_(link,s);
-    }
-  };
-  using Codec = FastPrint<Channel,Route>;
   struct Queue {
     uint32_t seq;
     TemperatureBatch<32> batch;
@@ -52,15 +49,8 @@ class Channel {
   static Status queued(Channel &link,const Reading &r) {
     return link.queue_->push(link,r);
   }
-  // Link floating-point text conversion only for a text or debug port.
-  using DecimalWriter = size_t (*)(Print &, double, int);
-  DecimalWriter decimalWriter_=nullptr;
-  static size_t writeDecimal(Print &port, double value, int digits) {
-    return port.println(value,digits);
-  }
   Print *out_=nullptr, *debug_=nullptr;
   Queue *queue_=nullptr;
-  Codec codec_;
   uint32_t flight_=1, next_=1, errors_=0, debugErrors_=0;
   struct RateGate {
     uint32_t start;
@@ -87,7 +77,7 @@ class Channel {
   Gate accept_=nullptr;
   uint8_t sensor_=18, key_=5;
   Schema schema_=SequencedTemperature;
-  bool plain_=false, binary_=false, open_=false, skip_=false, failed_=false;
+  bool binary_=false, open_=false, skip_=false, failed_=false;
   Status last_=Pending;
 
   bool beginLine() {
@@ -102,13 +92,6 @@ class Channel {
     last_=s;
     if (s==ShortWrite || s==BadLine || s==TooLong) { ++errors_; return false; }
     return true;
-  }
-  template<class T> inline __attribute__((always_inline)) bool field(T value) {
-    if (plain_) {
-      open_=true;
-      return codec_.print(value);
-    }
-    return routedField(value);
   }
   template<class T> static bool text(Print &port,T v) { return port.print(v)!=0; }
 #ifdef __AVR__
@@ -125,36 +108,58 @@ class Channel {
     return port.write(digits+pos,5-pos)==size_t(5-pos);
   }
 #endif
-  template<class T> __attribute__((noinline)) bool routedField(T value) {
-    if (!open_ && !beginLine()) return false;
-    if (debug_ && !text(*debug_,value)) ++debugErrors_;
-    if (skip_) return true;
-    if (binary_) return codec_.print(value);
-    if (!text(*out_,value)) failed_=true;
-    return !failed_;
-  }
-  template<class T> bool decimal(T value,int digits) {
-    if (plain_) {
-      open_=false;
-      codec_.println(value,digits);
-      return result(codec_.status());
-    }
-    if (!open_ && !beginLine()) return false;
-    if (debug_ && !decimalWriter_(*debug_,value,digits)) ++debugErrors_;
-    open_=false;
-    if (skip_) return result(Skipped);
-    if (binary_) {
-      codec_.println(value,digits);
-      return result(codec_.status());
-    }
-    return result(decimalWriter_(*out_,value,digits) && !failed_ ? Sent:ShortWrite);
-  }
   AutoSchema *formats_=nullptr;
   SchemaSync::Reader schemaInput_=nullptr;
   bool custom_=false;
+  Transcript bytes_;
+  // 0: none, 1: prefix, 2: sequence, 3: temperature tag.
+  uint8_t prefix_=0;
+  uint32_t serial_=0;
+  bool generic_=false;
+  bool beginBytes() {
+    if(generic_) return true;
+    if(!out_ || !drainCustom(true) || (drain_ && !drain_(*this,true))) return false;
+    if(!open_ && !beginLine()) return false;
+    generic_=true;
+    bytes_.failed=false;
+    bytes_.debug(nullptr);
+    if(binary_ && !skip_) {
+      if(custom_) formats_->replay(bytes_);
+      if(prefix_) {
+        bytes_.print(schema_==PlainTemperature?"$Temp,":SATELINK_PREFIX);
+        if(prefix_>=2 && schema_!=PlainTemperature) bytes_.print(serial_);
+        if(prefix_==3 && schema_!=PlainTemperature) bytes_.print(",TEMP,");
+      }
+    }
+    bytes_.debug(debug_);
+    custom_=false; prefix_=0;
+    return true;
+  }
+  bool finishBytes(bool newline) {
+    if(!generic_ && !beginBytes()) return false;
+    if(!skip_) {
+      if(binary_) {
+        if(newline) bytes_.println();
+        if(!bytes_.emit()) failed_=true;
+      } else if(newline) {
+        if(debug_ && !debug_->println()) ++debugErrors_;
+        if(!out_->println()) failed_=true;
+      }
+    }
+    generic_=open_=false;
+    return result(skip_?Skipped:failed_?ShortWrite:Sent);
+  }
+  template<class T> bool generic(T v) {
+    if(!beginBytes()) return false;
+    if(skip_) return true;
+    if(!binary_ && debug_) debug_->print(v);
+    if(!(binary_?static_cast<Print&>(bytes_):*out_).print(v)) failed_=true;
+    return !failed_;
+  }
   template<class T> bool customField(T v) {
-    if (debug_ && !debug_->print(v)) ++debugErrors_;
-    if (!skip_ && !(binary_ ? encode(v) : text(*out_,v))) failed_=true;
+    if(!skip_ && binary_ && !encode(v)) return generic(v);
+    if(debug_ && !debug_->print(v)) ++debugErrors_;
+    if(!skip_ && !binary_ && !text(*out_,v)) failed_=true;
     return !failed_;
   }
   bool encode(const char *s) { return formats_->literal(s); }
@@ -163,29 +168,41 @@ class Channel {
     return formats_->number(v<0 ? 0-uint64_t(v) : uint64_t(v),v<0);
   }
   bool customDecimal(double v,int digits) {
-    if (!custom_) return false;
-    if (debug_ && !debug_->print(v,digits)) ++debugErrors_;
-    if (!skip_ && !(binary_ ? formats_->decimal(v,digits) : out_->print(v,digits)!=0)) failed_=true;
+    if(digits<0 || digits>32) {failed_=true;return false;}
+    if(!custom_ || (!skip_ && binary_ && !formats_->decimal(v,digits))) {
+      if(!beginBytes()) return false;
+      if(skip_) return true;
+      if(!binary_ && debug_) debug_->print(v,digits);
+      if(!(binary_?static_cast<Print&>(bytes_):*out_).print(v,digits)) failed_=true;
+      return !failed_;
+    }
+    if(debug_ && !debug_->print(v,digits)) ++debugErrors_;
+    if(!skip_ && !binary_ && !out_->print(v,digits)) failed_=true;
     return !failed_;
   }
   bool finishCustom() {
+    if(generic_) return finishBytes(true);
+    if(binary_ && !failed_ && !skip_ && !formats_->hasValues()) return finishBytes(true);
     custom_=open_=false;
     if (debug_ && !debug_->println()) ++debugErrors_;
     if (skip_) return result(Skipped);
     if (!binary_) return result(out_->println() && !failed_ ? Sent:ShortWrite);
     return result(failed_ ? BadLine:formats_->send(*out_,flight_,millis()));
   }
+  AutoSchema &formats() {
+    static AutoSchema storage;
+    if (!formats_) { formats_=&storage; formats_->reset(next_,schemaInput_); }
+    return *formats_;
+  }
   bool startCustom(const char *s) {
     if ((drain_ && !drain_(*this,true)) || !beginLine()) return false;
     custom_=true;
     if (binary_) {
-      static AutoSchema storage;
-      if (!formats_) { formats_=&storage; formats_->reset(next_,schemaInput_); }
-      formats_->start();
+      formats().start();
     }
     return customField(s);
   }
-  Channel():codec_(*this){}
+  Channel()=default;
   Channel(const Channel&)=delete;
   Channel& operator=(const Channel&)=delete;
  public:
@@ -196,32 +213,29 @@ class Channel {
   // The sketch owns UART setup. Never change baud or pins on an existing link.
   template<class Port> inline __attribute__((always_inline)) bool begin(Port &port,bool binary,Schema schema=SequencedTemperature,uint8_t sensor=18,
              uint32_t flight=1,uint32_t first=1) {
-    if (sensor<18 || sensor>20 || open_ || !flush()) return false;
-    formats_=nullptr;
+    if (sensor<18 || sensor>20 || (open_ && !generic_) || !flush()) return false;
+    formats_=nullptr;bytes_.reset(&port,flight,first);prefix_=0;generic_=custom_=false;
 #if SATELINK_SCHEMA_SYNC
     schemaInput_=binary ? SchemaSync::reader(port,0) : nullptr;
 #endif
     send_=single<Port>; drain_=nullptr;
     out_=&port; debug_=nullptr; queue_=nullptr;
-    decimalWriter_=binary ? nullptr : writeDecimal;
-    plain_=binary; binary_=binary; sensor_=sensor; flight_=flight; next_=first; schema_=schema;
+    binary_=binary; sensor_=sensor; flight_=flight; next_=first; schema_=schema;
     key_=5; accept_=nullptr; last_=Pending; errors_=debugErrors_=0;
-    new (&codec_) Codec(*this,schema,sensor,flight,first);
     return true;
   }
   bool setDebug(Print &usb) {
     if (!out_ || &usb==out_ || open_) return false;
-    decimalWriter_=writeDecimal; plain_=false; debug_=&usb;
+    debug_=&usb;
     return true;
   }
-  void disableDebug() { if (!open_) { debug_=nullptr; plain_=binary_ && !accept_; } }
+  void disableDebug() { if (!open_) { debug_=nullptr; } }
   bool setSampleRate(uint16_t hz) {
     if (!out_ || open_ || hz>1000) return false;
     static RateGate gate;
     gate={0,hz,0,false};
     accept_=nullptr;
     if (hz) accept_=[](){return gate.accept(millis());};
-    plain_=binary_ && !hz && !debug_;
     return true;
   }
   bool setKeyframeInterval(uint8_t n) {
@@ -249,67 +263,169 @@ class Channel {
   }
   SchemaSync::State schemaState() const {return formats_ ? formats_->syncState():SchemaSync::Idle;}
   bool poll() { return drainCustom(false) && (!drain_ || drain_(*this,false)); }
-  bool flush() { return !open_ && drainCustom(true) && (!drain_ || drain_(*this,true)); }
+  bool flush() { if((custom_ || prefix_) && !beginBytes()) return false; if(generic_ && !finishBytes(false)) return false; return !open_ && drainCustom(true) && (!drain_ || drain_(*this,true)); }
   Status status() const { return open_?Pending:last_; }
   uint32_t errors() const { return errors_; }
   uint32_t debugErrors() const { return debugErrors_; }
 
-  inline __attribute__((always_inline)) bool print(const char *s) {
-    if (custom_) { if (!s) { failed_=true; return false; } return customField(s); }
-    if (!open_ && s && s[0]=='$' && s[1] && strcmp(s,"$Temp,") && strcmp(s,SATELINK_PREFIX))
+  // Preserve the fixed temperature wire format. Defer the prefix and
+  // sequence until the tag is known, so other suffixes can be replayed.
+  bool print(const char *s) {
+    if(!s || !out_) return false;
+    if(!*s) return true;
+    if(custom_) return customField(s);
+    if(generic_ || !binary_) return generic(s);
+    if(!open_ && s[0]=='$' && s[1] && strcmp(s,"$Temp,") &&
+       !(strlen(s)>6 && s[6]==',' && (!memcmp(s+3,"GGA",3)||!memcmp(s+3,"RMC",3))))
       return startCustom(s);
-    if (!open_ && !drainCustom(true)) return false;
-    return s && field(s);
+    if(!open_ && ((schema_==SequencedTemperature && !strcmp(s,SATELINK_PREFIX)) ||
+                  (schema_==PlainTemperature && !strcmp(s,"$Temp,")))) {
+      if(!drainCustom(true) || !beginLine()) return false;
+      prefix_=schema_==PlainTemperature?3:1;
+    } else if(prefix_==2 && !strcmp(s,",TEMP,")) prefix_=3;
+    else return generic(s);
+    if(debug_) debug_->print(s);
+    return true;
   }
-  bool print(char v) { return custom_ ? customField(v):field(int(v)); }
-  bool print(unsigned int v) { return custom_ ? customField(v):field(v); }
-  bool print(unsigned long v) { return custom_ ? customField(v):field(v); }
-  bool print(int v) { return custom_ ? customField(v):field(v); }
-  bool print(long v) { return custom_ ? customField(v):field(v); }
-  bool print(double v,int digits=2) { return customDecimal(v,digits); }
+  bool print(char c) {
+    if(c=='\n') return write(uint8_t(c))==1;
+    return custom_ ? customField(c):generic(c);
+  }
+  template<class T> bool integer(T v) {
+    if(custom_) return customField(v);
+    if(prefix_==1 && v>=0 && uint64_t(v)<=UINT32_MAX) {
+      serial_=v;prefix_=2;
+      if(debug_) debug_->print(v);
+      return true;
+    }
+    return generic(v);
+  }
+  bool print(unsigned int v) {return integer(v);}
+  bool print(unsigned long v) {return integer(v);}
+  bool print(int v) {return integer(v);}
+  bool print(long v) {return integer(v);}
+  bool print(double v,int digits=2) {return customDecimal(v,digits);}
+  bool print(float v,int digits=2) {return customDecimal(v,digits);}
+  template<class T> auto print(T value,int radix) -> decltype(value%10,bool()) {
+    if(radix==10) return integer(value);
+    if(radix==0) return write(uint8_t(value))==1;
+    if(radix<2 || radix>36) return false;
+    unsigned long n=static_cast<unsigned long>(value);
+    char buf[sizeof(n)*8+1]; char *p=buf+sizeof(buf);*--p=0;
+    do {unsigned v=n%radix;*--p=char(v<10?'0'+v:'A'+v-10);n/=radix;}while(n);
+    return print(p);
+  }
+  template<class T> auto print(const T &s)->decltype(s.c_str(),bool()) {return print(s.c_str());}
+  template<class T> auto println(const T &s)->decltype(s.c_str(),bool()) {return println(s.c_str());}
+  bool println() {
+    if(custom_) return finishCustom();
+    return finishBytes(true);
+  }
   bool println(double v,int digits=2) {
-    if (!custom_) return decimal(v,digits);
-    customDecimal(v,digits); return finishCustom();
-  }
-  bool println(float v,int digits=2) {
-    return custom_ ? println(double(v),digits):decimal(v,digits);
-  }
-  bool println(int v,int digits=2) {
-    if (!custom_) return decimal(double(v),digits);
-    customField(v); return finishCustom();
-  }
-  bool println(long v) { return custom_ ? (customField(v),finishCustom()):decimal(double(v),2); }
-  bool println(unsigned long v) { return custom_ ? (customField(v),finishCustom()):decimal(double(v),2); }
-  bool println(unsigned int v) { return println((unsigned long)v); }
-  bool println() { return custom_ && finishCustom(); }
-  bool println(const char *s) {
-    if (custom_) { print(s); return finishCustom(); }
-    if (!s || (!open_ && !drainCustom(true))) return false;
-    if (plain_) {
-      open_=false;
-      codec_.println(s);
-      return result(codec_.status());
+    // At half-cent ties and near negative zero, preserve the board's own
+    // Print rounding via the byte path rather than approximating it.
+    if(prefix_==3 && digits==2 && v>=-327.68 && v<=327.67 &&
+        !(signbit(v) && v>=-0.005) && fabs(fabs(v*100)-int(fabs(v*100))-0.5)>1e-7) {
+      prefix_=0;open_=false;
+      if(debug_) debug_->println(v,digits);
+      if(skip_) return result(Skipped);
+      const int16_t raw=int16_t(v*100+(v<0?-0.5:0.5));
+      Reading sample={schema_==PlainTemperature?next_++:serial_,millis(),flight_,raw,sensor_,true};
+      return result(send_(*this,sample));
     }
-    if (!open_ && !beginLine()) return false;
-    if (debug_ && !debug_->println(s)) ++debugErrors_;
-    open_=false;
-    if (skip_) return result(Skipped);
-    if (binary_) {
-      codec_.println(s);
-      return result(codec_.status());
+    if(digits<0 || digits>32) {
+      custom_=generic_=open_=false;prefix_=0;return result(BadLine);
     }
-    return result(out_->println(s) && !failed_ ? Sent:ShortWrite);
-  }
-  // Checked classroom formats only. Each call is one complete line.
-  bool printf(const char *fmt,uint32_t seq,double c) {
-    if (open_ || !fmt || schema_!=SequencedTemperature || strcmp(fmt,SATELINK_PREFIX "%lu,TEMP,%.2f"))
+    if(!customDecimal(v,digits)) {
+      if(custom_) return finishCustom();
+      if(generic_) finishBytes(false);
       return result(BadLine);
-    print(SATELINK_PREFIX); print(seq); print(",TEMP,"); return println(c,2);
+    }
+    return println();
+  }
+  bool println(float v,int digits=2) {return println(double(v),digits);}
+  template<class T> auto println(T v,int radix) -> decltype(v%10,bool()) {if(!print(v,radix)) return false;return println();}
+  template<class T> auto println(T v) -> decltype(v%10,bool()) {if(!print(v)) return false;return println();}
+  bool println(const char *s) {
+    if(!s || !out_) return result(BadLine);
+    if(custom_) {print(s);return finishCustom();}
+    if(binary_ && prefix_==3 && !strcmp(s,"NA")) {
+      prefix_=0;open_=false;
+      if(debug_) debug_->println(s);
+      if(skip_) return result(Skipped);
+      Reading sample={schema_==PlainTemperature?next_++:serial_,millis(),flight_,0,sensor_,false};
+      return result(send_(*this,sample));
+    }
+    if(binary_ && !open_ && s[0]=='$' && strncmp(s,"$Temp,",6) &&
+       !(strlen(s)>6 && s[6]==',' && (!memcmp(s+3,"GGA",3)||!memcmp(s+3,"RMC",3))) &&
+       formats().csv(s)) {
+      if ((drain_ && !drain_(*this,true)) || !beginLine()) return false;
+      if(debug_) debug_->print(s);
+      custom_=true;
+      return finishCustom();
+    }
+    if(binary_ && !open_) {
+      const bool plain=schema_==PlainTemperature;
+      uint32_t seq=next_;int16_t raw;bool valid;
+      if(detail::parseLine(s,!plain,seq,raw,valid) && !strpbrk(s,"\r\n")) {
+        char canonical[48];
+        const unsigned long magnitude=static_cast<unsigned long>(raw<0?-long(raw):raw);
+        int n=plain?snprintf(canonical,sizeof canonical,"$Temp,"):
+          snprintf(canonical,sizeof canonical,SATELINK_PREFIX "%lu,TEMP,",(unsigned long)seq);
+        if(n<0 || size_t(n)>=sizeof canonical) return result(TooLong);
+        if(valid) snprintf(canonical+n,sizeof canonical-n,"%s%u.%02u",
+          raw<0?"-":"",unsigned(magnitude/100),unsigned(magnitude%100));
+        else snprintf(canonical+n,sizeof canonical-n,"NA");
+        if(!strcmp(s,canonical)) {
+          if(!drainCustom(true) || !beginLine()) return false;
+          open_=false;if(debug_) debug_->println(s);
+          if(skip_) return result(Skipped);
+          if(plain) ++next_;
+          Reading sample={seq,millis(),flight_,raw,sensor_,valid};
+          return result(send_(*this,sample));
+        }
+      }
+    }
+    if(*s && !generic(s)) {if(generic_) finishBytes(false);return false;}
+    return finishBytes(true);
+  }
+  size_t write(uint8_t c) {return write(&c,1);}
+  size_t write(const char *s) {return s?write((const uint8_t*)s,strlen(s)):0;}
+  size_t write(const uint8_t *p,size_t n) {
+    if(!n || !p || !beginBytes()) return 0;
+    if(skip_) {if(p[n-1]=='\n') finishBytes(false);return n;}
+    if(!binary_ && debug_) debug_->write(p,n);
+    size_t sent=(binary_?static_cast<Print&>(bytes_):*out_).write(p,n);
+    if(sent!=n) failed_=true;
+    if(p[n-1]=='\n' || failed_) finishBytes(false);
+    return sent;
+  }
+  // Format exactly once for the common case. The two historical fixed
+  // temperature overloads below retain their implicit line ending.
+  template<typename... Args> bool printf(const char *fmt,Args... args) {
+    if(!fmt) return result(BadLine);
+    char local[192];
+    int n=snprintf(local,sizeof local,fmt,args...);
+    if(n<0) return result(BadLine);
+    if(size_t(n)<sizeof local) return write((const uint8_t*)local,n)==size_t(n);
+    if(n>4096) return result(TooLong);
+    char *large=static_cast<char*>(malloc(size_t(n)+1));
+    if(!large) return result(TooLong);
+    bool ok=snprintf(large,n+1,fmt,args...)==n && write((const uint8_t*)large,n)==size_t(n);
+    free(large);return ok;
+  }
+  bool printf(const char *fmt,uint32_t seq,float c) {return printf(fmt,seq,double(c));}
+  bool printf(const char *fmt,uint32_t seq,double c) {
+    if(fmt && schema_==SequencedTemperature && !strcmp(fmt,SATELINK_PREFIX "%lu,TEMP,%.2f")) {
+      print(SATELINK_PREFIX);print(seq);print(",TEMP,");return println(c,2);
+    }
+    return printf<uint32_t,double>(fmt,seq,c);
   }
   bool printf(const char *fmt,double c) {
-    if (open_ || !fmt || schema_!=PlainTemperature || strcmp(fmt,"$Temp,%.2f"))
-      return result(BadLine);
-    print("$Temp,"); return println(c,2);
+    if(fmt && schema_==PlainTemperature && !strcmp(fmt,"$Temp,%.2f")) {
+      print("$Temp,");return println(c,2);
+    }
+    return printf<double>(fmt,c);
   }
 };
 }

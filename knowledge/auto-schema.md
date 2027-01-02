@@ -1,5 +1,7 @@
 # 自訂 Message 與單向格式廣播
 
+現行整行輸出、NMEA、printf 與未知文字的處理見[輸出相容性](transcript.md)。
+
 > 以下保留當時的實驗與格式。現行預設請見[Schema 輪播](carousel.md)。
 
 [Arduino 範例](../arduino/SateLink/examples/AutoMessage/AutoMessage.ino) · [端對端測試](../tests/schema.mjs) · [實板計時](../tests/SchemaCycles/SchemaCycles.ino)

@@ -3,6 +3,7 @@ pub mod columns;
 mod fec;
 pub mod link;
 pub mod messages;
+pub mod transcript;
 mod schema;
 pub mod text;
 use std::collections::{BTreeMap, BTreeSet};
@@ -102,7 +103,7 @@ pub fn process(data: &[u8], mut record: impl FnMut(&Frame, &Frame, bool)) -> Str
             let n = 21 + u16at(s, 17) as usize;
             if n <= 4096 {
                 if let Some(f) = s.get(..n).and_then(parse) {
-                    if matches!(f.k, 240..=254) {
+                    if matches!(f.k, 112 | 240..=254) {
                         messages += 1;
                         s = &s[n..];
                         continue;

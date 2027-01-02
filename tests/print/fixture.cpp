@@ -151,16 +151,16 @@ int main(int argc,char**argv){
   Serial.trace=false;
   Serial.bench=true;
   assert(Telemetry.begin(Serial,true));
-  Telemetry.print("$A,");assert(!Telemetry.println(NAN,2));
-  Telemetry.print("$A,");assert(!Telemetry.println(1.,10));
-  Telemetry.print("$A,");Telemetry.print(std::string(80,'x').c_str());assert(!Telemetry.println(1));
+  Telemetry.print("$A,");assert(Telemetry.println(NAN,2));
+  Telemetry.print("$A,");assert(Telemetry.println(1.,10));
+  Telemetry.print("$A,");Telemetry.print(std::string(80,'x').c_str());assert(Telemetry.println(1));
   Telemetry.print("$A,");for (int i=0;i<65;++i) Telemetry.print(1);
-  assert(!Telemetry.println());
+  assert(Telemetry.println());
   Serial.shortWrite=true;
   Telemetry.print("$A,");assert(!Telemetry.println(1));
   Serial.shortWrite=false;
   Telemetry.print("$A,");assert(Telemetry.println(2));
-  assert(Telemetry.errors()==5);
+  assert(Telemetry.errors()==1);
 #if SATELINK_SCHEMA_BATCH
   assert(Telemetry.begin(Serial,true));
   emit(0,0); emit(0,1);

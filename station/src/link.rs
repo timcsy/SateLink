@@ -202,6 +202,7 @@ impl Feedback {
         };
         // The Auto Schema transmitter has no rate-control loop. Preserve
         // E7 reports as soon as any other traffic uses the link.
+        if f.k == 112 { return; }
         if !matches!(f.k, 242 | 244..=249) {
             self.rate_needed = true;
         }
