@@ -110,7 +110,19 @@ class Channel {
 #endif
   AutoSchema *formats_=nullptr;
   SchemaSync::Reader schemaInput_=nullptr;
+#if SATELINK_INFER_LINES
+  struct RoutedTranscript final : Transcript {
+    int route(const uint8_t *p,uint8_t len,uint8_t wire,uint32_t now) override {
+      Channel &link=instance();
+      if(len>=12 && *p!='$' && link.formats().infer(p,len,wire,now)) {
+        return link.formats_->send(*link.out_,link.flight_,now)==ShortWrite?-1:1;
+      }
+      return link.drainCustom(true)?0:-1;
+    }
+  } bytes_;
+#else
   Transcript bytes_;
+#endif
   uint32_t serial_=0;
   bool custom_=false;
   // 0: none, 1: prefix, 2: sequence, 3: temperature tag.
@@ -118,7 +130,10 @@ class Channel {
   bool generic_=false;
   bool beginBytes() {
     if(generic_) return true;
-    if(!out_ || !drainCustom(true) || (drain_ && !drain_(*this,true))) return false;
+    if(!out_ || (drain_ && !drain_(*this,true))) return false;
+#if !SATELINK_INFER_LINES
+    if(!drainCustom(true)) return false;
+#endif
     if(!open_ && !beginLine()) return false;
     generic_=true;
     bytes_.failed=false;
@@ -147,7 +162,7 @@ class Channel {
       }
     }
     generic_=open_=false;
-    return result(skip_?Skipped:failed_?ShortWrite:bytes_.ready()?Buffered:Sent);
+    return result(skip_?Skipped:failed_?ShortWrite:(bytes_.ready() || (formats_ && formats_->pending()))?Buffered:Sent);
   }
   template<class T> bool generic(T v) {
     if(!beginBytes()) return false;
@@ -182,7 +197,8 @@ class Channel {
   }
   bool drainLines() {
     if(!bytes_.ready()) return true;
-    return result(bytes_.emit()?Sent:ShortWrite);
+    if(!bytes_.emit()) return result(ShortWrite);
+    return result(formats_ && formats_->pending()?Buffered:Sent);
   }
   bool finishCustom() {
     if(generic_) return finishBytes(true);
@@ -200,7 +216,7 @@ class Channel {
     return *formats_;
   }
   bool startCustom(const char *s) {
-    if ((drain_ && !drain_(*this,true)) || !beginLine()) return false;
+    if (!drainLines() || (drain_ && !drain_(*this,true)) || !beginLine()) return false;
     custom_=true;
     if (binary_) {
       formats().start();
@@ -342,7 +358,7 @@ class Channel {
       if(skip_) return result(Skipped);
       const int16_t raw=int16_t(v*100+(v<0?-0.5:0.5));
       Reading sample={schema_==PlainTemperature?next_++:serial_,millis(),flight_,raw,sensor_,true};
-      return drainLines() && result(send_(*this,sample));
+      return drainLines() && drainCustom(true) && result(send_(*this,sample));
     }
     if(digits<0 || digits>32) {
       custom_=generic_=open_=false;prefix_=0;return result(BadLine);
@@ -365,8 +381,9 @@ class Channel {
       if(debug_) debug_->println(s);
       if(skip_) return result(Skipped);
       Reading sample={schema_==PlainTemperature?next_++:serial_,millis(),flight_,0,sensor_,false};
-      return drainLines() && result(send_(*this,sample));
+      return drainLines() && drainCustom(true) && result(send_(*this,sample));
     }
+    if(binary_ && !open_ && *s=='$' && !drainLines()) return false;
     if(binary_ && !open_ && s[0]=='$' && strncmp(s,"$Temp,",6) &&
        !(strlen(s)>6 && s[6]==',' && (!memcmp(s+3,"GGA",3)||!memcmp(s+3,"RMC",3))) &&
        formats().csv(s)) {
@@ -393,7 +410,7 @@ class Channel {
           if(skip_) return result(Skipped);
           if(plain) ++next_;
           Reading sample={seq,millis(),flight_,raw,sensor_,valid};
-          return drainLines() && result(send_(*this,sample));
+          return drainLines() && drainCustom(true) && result(send_(*this,sample));
         }
       }
     }

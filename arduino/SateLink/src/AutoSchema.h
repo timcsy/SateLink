@@ -1,6 +1,14 @@
 #pragma once
 #include "SchemaBatch.h"
 
+#ifndef SATELINK_INFER_LINES
+#if defined(__AVR__) || !SATELINK_SCHEMA_SYNC
+#define SATELINK_INFER_LINES 0
+#else
+#define SATELINK_INFER_LINES 1
+#endif
+#endif
+
 namespace SateLink {
 // A descriptor is version 1, printable literal bytes and 0x80+decimal places.
 // Capture the board's own decimal rounding, including "-0.00".
@@ -81,6 +89,9 @@ class AutoSchema {
 #if SATELINK_SCHEMA_BATCH
     active=false;
 #endif
+#if SATELINK_INFER_LINES
+    memset(recent,0,sizeof recent);probe=0;
+#endif
     seq=first; for (auto &e:cache) e=Entry(); cursor=0; }
   void start() { n=1; desc[0]=1; m=0; }
   // Whole-line CSV is eligible only when our decimal renderer reproduces
@@ -113,6 +124,65 @@ class AutoSchema {
     }
     return m!=0;
   }
+#if SATELINK_INFER_LINES
+  // Probe keys only affect admission. The full descriptor is always hashed
+  // and sent by send(); a probe match can never substitute another format.
+  uint32_t recent[4]={};
+  uint16_t seenAt[4]={};
+  uint8_t probe=0;
+  bool rapid=false;
+  bool infer(const uint8_t *p,uint8_t len,uint8_t wire,uint32_t now) {
+    start(); desc[0]=2;
+    const uint8_t *begin=p,*end=p+len;
+    bool measurement=false;
+    if(len<12 || *p=='$' || end[-1]!='\n') return false;
+    while(p<end) {
+      uint8_t c=*p;
+      if((c<32 && c!='\t' && c!='\r' && c!='\n') || c>126 || n==sizeof desc) return false;
+      bool neg=c=='-' && p+1<end && p[1]>='0' && p[1]<='9';
+      if(!neg && (c<'0'||c>'9')) {desc[n++]=*p++;continue;}
+      // Embedded identifiers alone (e.g. I2C) are not measurements.
+      if(p==begin || p[-1]==' ' || p[-1]=='=' || p[-1]==':' || p[-1]==',' || p[-1]=='\t' || p[-1]=='\n') measurement=true;
+      if(c=='0' && p+1<end && (p[1]=='x'||p[1]=='X')) return false;
+      if(neg) ++p;
+      // Retain padding as literals. Never convert through floating point.
+      if(*p=='0' && p+1<end && p[1]>='0' && p[1]<='9') {
+        if(neg) desc[n++]='-';
+        if(n==sizeof desc) return false;
+        desc[n++]=*p++;continue;
+      }
+      uint64_t magnitude=0;
+      uint8_t digits=0,places=0;
+      bool dot=false;
+      while(p<end) {
+        if(!dot && *p=='.' && p+1<end && p[1]>='0' && p[1]<='9') {
+          dot=true; ++p;continue;
+        }
+        if(*p<'0'||*p>'9') break;
+        if(++digits>18 || (dot && ++places>9)) return false;
+        magnitude=magnitude*10+(*p++-'0');
+      }
+      if(!number(magnitude,neg,places)) return false;
+    }
+    if(!measurement || !m || wire<=m+25) return false;
+    uint32_t key=2166136261u;
+    for(uint8_t i=0;i<n;i++) key=(key^desc[i])*16777619u;
+    for(uint8_t i=0;i<4;i++) if(key && recent[i]==key) {
+      const uint16_t dt=uint16_t(now-seenAt[i]);
+      seenAt[i]=uint16_t(now);
+      rapid=dt>0 && dt<=150;
+      // Amortize the map within a conservative four-row window.
+      // Account for the five-second one-way refresh, including a margin
+      // for jitter. Keep slow short lines independent when savings are small.
+      return rapid || ((wire-m-25)*4>=29+n &&
+          uint32_t(wire-m-25)*4000UL>=uint32_t(29+n)*dt);
+    }
+    uint8_t index=probe++%4;
+    recent[index]=key;
+    seenAt[index]=uint16_t(now);
+    return false;
+  }
+#endif
   bool hasValues() const { return m!=0; }
   // Materialize only on fallback, using the original rounded digits.
   void replay(Print &dst) const {
@@ -195,7 +265,13 @@ class AutoSchema {
 #endif
     if (broadcast) {
       if (!drain(port,flight,true)) return ShortWrite;
-      if (!sync.announce(port,flight,seq,now,id,desc,n,!slot)) return ShortWrite;
+      bool startup=!slot;
+#if SATELINK_INFER_LINES
+      // Slow inferred records repeat the map periodically instead of
+      // blocking three times at startup. Explicit V1 streams are unchanged.
+      if(desc[0]==2 && !rapid) startup=false;
+#endif
+      if (!sync.announce(port,flight,seq,now,id,desc,n,startup)) return ShortWrite;
       if (!slot) slot=&cache[cursor++%4];
       *slot={id,now,0,0};
     }

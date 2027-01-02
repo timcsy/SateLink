@@ -27,6 +27,9 @@ class Transcript : public Print {
     }
   }
  public:
+#if SATELINK_INFER_LINES
+  virtual int route(const uint8_t *,uint8_t,uint8_t,uint32_t) {return 0;}
+#endif
   bool failed=false;
   void reset(Print *p,uint32_t id,uint32_t first) {
     port=p; flight=id; seq=first; used=complete=0; group=continuation=failed=false;
@@ -39,7 +42,7 @@ class Transcript : public Print {
     if (!used) return !failed;
     using namespace SateLinkText::detail;
     uint8_t b[Capacity+23]={'S','L',1,112,1};
-    put(b+5,flight,4);put(b+9,seq++,4);put(b+13,group?stamp:millis(),4);
+    put(b+5,flight,4);put(b+9,seq,4);const uint32_t now=group?stamp:millis();put(b+13,now,4);
     uint8_t flags=(continuation?2:0)|(more?4:0);
     continuation=more;
     const uint8_t *src=bytes;
@@ -67,6 +70,17 @@ class Transcript : public Print {
     size_t size=(n+1)/2;
     if(i==length && size<length) flags|=1;
     else {size=length;memcpy(b+21,src,length);}
+#if SATELINK_INFER_LINES
+    {
+      int decision=route(bytes,flags<=1?used:0,size+23,now);
+      if(decision) {
+        used=complete=0;
+        failed=decision<0;
+        return !failed;
+      }
+    }
+#endif
+    ++seq;
     b[19]=flags;b[20]=length;
     put(b+17,size+2,2);
     seal(b,21+size,headerCRC(112,1),5);

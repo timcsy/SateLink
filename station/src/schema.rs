@@ -17,10 +17,14 @@ impl Catalog {
     pub fn learn(&mut self, p: &[u8]) -> Result<(), &'static str> {
         let err = "無效的訊息格式";
         let (id, d) = split(p).ok_or(err)?;
-        if !d.starts_with(&[1, b'$'])
+        // V2 stores exact line endings and tabs, including multi-line bursts.
+        let exact = d.first() == Some(&2) && d.last() == Some(&10);
+        if !(exact || d.starts_with(&[1, b'$']))
             || d.len() > 80
             || !d.iter().any(|x| *x >= 128)
-            || !d[1..].iter().all(|x| matches!(x,32..=126|128..=137))
+            || !d[1..]
+                .iter()
+                .all(|x| matches!(x,32..=126|128..=137) || (exact && matches!(x, 9 | 10 | 13)))
             || d.iter().fold(14695981039346656037u64, |h, b| {
                 (h ^ *b as u64).wrapping_mul(1099511628211)
             }) != id
@@ -138,7 +142,9 @@ impl Catalog {
         if !v.is_empty() {
             return Err(());
         }
-        line.push_str("\r\n");
+        if d[0] == 1 {
+            line.push_str("\r\n");
+        }
         Ok(Some(line))
     }
 }

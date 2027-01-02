@@ -47,3 +47,11 @@ void loop() {
 After begin, opt in with Telemetry.groupLines(). Call Telemetry.poll() at the end of each burst before sleeping, and flush before shutdown. The default stays immediate. Only generic byte lines share a record, with the first write's millis timestamp. A change of tick between lines, a switch to typed samples, or capacity pressure drains the buffer. A long line can still be fragmented. Losing a grouped record loses every line inside it. Use immediate mode for commands and independent critical messages. No wire or decoder version change. Consumers interpreting measurements must process every newline in a record.
 
 Host test: sh tests/paths.sh 427edb1, five alternating runs of 100000 lines. Channel 280 to 272 bytes on this ABI. GGA median 497.54 to 377.04 ns using bulk Print writes and constant header CRC. No Teensy measurement. Run tests/transcript.mjs with the rebuilt fixture for both modes.
+
+## 自動辨識一般文字格式（描述版本 2）
+
+保留既有 SL v1、固定訊息、以 $ 起頭的描述版本 1 和 0x70 原文。新描述以 2 起頭，內含完整行尾，接受 TAB、CR、LF 和可列印 ASCII，最末必須是 LF。只把可精確重建的十進位數字換成既有欄位記號。直接讀取 Print 已輸出的字元，前導零保留成字面內容，負零仍有符號。不會取回列印前已經捨去的精度。文字中的數字不自動賦予物理意義。
+
+一般文字先用原文送出。重複格式先比較原文封包與簡短欄位的大小。低頻以四筆及五秒格式公告成本預估是否值得切換，首份公告送一次，未確認時按既有五秒或 48 筆門檻重送。丟掉唯一公告又在下次重送前停機，這些欄位會待解，須保存 RX。高頻沿用啟動同步與降級。相同格式、間距最多 150 ms 才嘗試批次，一包最多四列、時間窗 300 ms。輪詢與停止前排空由程式負責。舊接收器在 include 前設 SATELINK_INFER_LINES 0，AVR 與關閉同步的歷史組態預設停用。沒有改變描述版本 1 的同步規則。
+
+tools/build.sh 會執行 tests/inferred.mjs。無反向通道的變動整數、負零、補零、混合行尾、未知文字與時鐘回繞共 1304 行，文字 46852 B、舊版 76604 B、新版 14684 B。普通、差分、位元打包差分、FOR 的等間距批次各 1、1、242、75 包。CLI 和 WASM 回復原文一致。缺一批或校驗失敗只丟該批，其後樣本仍正確。缺所有格式公告時待解。中途開始的檔案靠後續公告離線還原。主機 ABI 的 Channel 維持 272 B，AutoSchema 640 → 672 B，未含堆疊。關閉新功能的輸出與 1568ec9 此組測試逐 byte 相同。
