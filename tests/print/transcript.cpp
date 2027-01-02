@@ -9,6 +9,7 @@ struct Device: Print {
 } port;
 int main(int argc,char **argv) {
   assert(Telemetry.begin(port,argc>1));
+  if(argc>2) assert(Telemetry.groupLines());
   for(const char *sentence : {"$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47",
       "$GNRMC,091500.000,A,2259.700,N,12012.000,E,0.0,1.2,020126,,,A*2B",
       "$GPRMC,,V,,,,,,,,,,*00","$GNGGA,000001,,,,,0,00,99.99,,,,,,*00",

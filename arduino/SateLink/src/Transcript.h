@@ -16,7 +16,9 @@ class Transcript : public Print {
   Print *port=nullptr, *mirror=nullptr;
   uint32_t flight=0, seq=0;
   uint8_t bytes[Capacity], used=0;
-  bool continuation=false;
+  bool continuation=false, group=false;
+  uint32_t stamp=0;
+  uint8_t complete=0;
   static uint8_t token(uint8_t c) {
     if(c>='0' && c<='9') return c-'0';
     switch(c) {
@@ -27,22 +29,24 @@ class Transcript : public Print {
  public:
   bool failed=false;
   void reset(Print *p,uint32_t id,uint32_t first) {
-    port=p; flight=id; seq=first; used=0; continuation=failed=false;
+    port=p; flight=id; seq=first; used=complete=0; group=continuation=failed=false;
   }
+  void groupLines(bool enable) { group=enable; }
+  bool ready() const {return complete && complete==used;}
   bool pending() const { return used!=0; }
   void debug(Print *p) {mirror=p;}
   bool emit(bool more=false) {
     if (!used) return !failed;
     using namespace SateLinkText::detail;
     uint8_t b[Capacity+23]={'S','L',1,112,1};
-    put(b+5,flight,4);put(b+9,seq++,4);put(b+13,millis(),4);
+    put(b+5,flight,4);put(b+9,seq++,4);put(b+13,group?stamp:millis(),4);
     uint8_t flags=(continuation?2:0)|(more?4:0);
     continuation=more;
     const uint8_t *src=bytes;
     size_t length=used;
     if(!flags && used>9 && !memcmp(bytes,"$G",2) &&
        (bytes[2]=='P'||bytes[2]=='N') && bytes[6]==',' &&
-       bytes[used-2]=='\r' && bytes[used-1]=='\n' &&
+       !memchr(bytes,'\n',used-1) && bytes[used-2]=='\r' && bytes[used-1]=='\n' &&
        (!memcmp(bytes+3,"GGA",3)||!memcmp(bytes+3,"RMC",3))) {
       flags|=8|(bytes[2]=='N'?16:0)|(bytes[3]=='R'?32:0);
       src+=7;
@@ -65,18 +69,45 @@ class Transcript : public Print {
     else {size=length;memcpy(b+21,src,length);}
     b[19]=flags;b[20]=length;
     put(b+17,size+2,2);
-    seal(b,21+size);
-    used=0;
+    seal(b,21+size,headerCRC(112,1),5);
+    used=complete=0;
     if(port->write(b,size+23)!=size+23) failed=true;
     return !failed;
   }
   using Print::write;
-  size_t write(uint8_t c) override {
-    if(failed || (used==Capacity && !emit(true))) return 0;
-    if(mirror) mirror->write(c);
-    bytes[used++]=c;
-    if(c=='\n' && !emit()) return 0;
-    return 1;
+  size_t write(uint8_t c) override {return write(&c,1);}
+  size_t write(const uint8_t *p,size_t n) override {
+    if(failed) return 0;
+    size_t sent=0;
+    while(sent<n) {
+      if(group && (!used || ready())) {
+        const uint32_t now=millis();
+        if(used && (now!=stamp || n-sent>Capacity-used || p[sent]=='$') && !emit()) break;
+        if(!used) stamp=now;
+      }
+      if(used==Capacity) {
+        // Never make previously complete lines depend on a later fragment.
+        if(complete) {
+          const size_t keep=used-complete;
+          used=complete;
+          if(!emit()) break;
+          memmove(bytes,bytes+Capacity-keep,keep);
+          used=keep;
+        } else if(!emit(true)) break;
+      }
+      size_t count=n-sent;
+      if(count>Capacity-used) count=Capacity-used;
+      const uint8_t *lf=(const uint8_t*)memchr(p+sent,'\n',count);
+      if(lf) count=lf-(p+sent)+1;
+      memcpy(bytes+used,p+sent,count);
+      if(mirror) mirror->write(p+sent,count);
+      used+=count;
+      sent+=count;
+      if(lf) complete=used;
+      if(lf && (!group || continuation || used==Capacity ||
+          (used>=2 && bytes[0]=='$' && bytes[1]=='G')) && !emit()) return sent-1;
+    }
+    return sent;
   }
 };
 }

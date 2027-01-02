@@ -41,3 +41,9 @@ void loop() {
 | 整行 GGA | 全部拒收 | 479.54 |
 
 主機 sizeof(Channel) 從 144 到 280 B。曾採 192 B 緩衝時為 344 B，縮為 132 B 後仍可容納 127 字元加 CRLF。這不是總 RAM 或實板結果。未量測 MCU 週期、Flash、堆疊和 UART 等待。短文字可能比原文更大，使用前量測資料率。
+
+## Same-tick bursts
+
+After begin, opt in with Telemetry.groupLines(). Call Telemetry.poll() at the end of each burst before sleeping, and flush before shutdown. The default stays immediate. Only generic byte lines share a record, with the first write's millis timestamp. A change of tick between lines, a switch to typed samples, or capacity pressure drains the buffer. A long line can still be fragmented. Losing a grouped record loses every line inside it. Use immediate mode for commands and independent critical messages. No wire or decoder version change. Consumers interpreting measurements must process every newline in a record.
+
+Host test: sh tests/paths.sh 427edb1, five alternating runs of 100000 lines. Channel 280 to 272 bytes on this ABI. GGA median 497.54 to 377.04 ns using bulk Print writes and constant header CRC. No Teensy measurement. Run tests/transcript.mjs with the rebuilt fixture for both modes.

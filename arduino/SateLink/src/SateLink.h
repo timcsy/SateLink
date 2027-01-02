@@ -110,11 +110,11 @@ class Channel {
 #endif
   AutoSchema *formats_=nullptr;
   SchemaSync::Reader schemaInput_=nullptr;
-  bool custom_=false;
   Transcript bytes_;
+  uint32_t serial_=0;
+  bool custom_=false;
   // 0: none, 1: prefix, 2: sequence, 3: temperature tag.
   uint8_t prefix_=0;
-  uint32_t serial_=0;
   bool generic_=false;
   bool beginBytes() {
     if(generic_) return true;
@@ -140,14 +140,14 @@ class Channel {
     if(!skip_) {
       if(binary_) {
         if(newline) bytes_.println();
-        if(!bytes_.emit()) failed_=true;
+        if(bytes_.failed || (!bytes_.ready() && !bytes_.emit())) failed_=true;
       } else if(newline) {
         if(debug_ && !debug_->println()) ++debugErrors_;
         if(!out_->println()) failed_=true;
       }
     }
     generic_=open_=false;
-    return result(skip_?Skipped:failed_?ShortWrite:Sent);
+    return result(skip_?Skipped:failed_?ShortWrite:bytes_.ready()?Buffered:Sent);
   }
   template<class T> bool generic(T v) {
     if(!beginBytes()) return false;
@@ -180,6 +180,10 @@ class Channel {
     if(!skip_ && !binary_ && !out_->print(v,digits)) failed_=true;
     return !failed_;
   }
+  bool drainLines() {
+    if(!bytes_.ready()) return true;
+    return result(bytes_.emit()?Sent:ShortWrite);
+  }
   bool finishCustom() {
     if(generic_) return finishBytes(true);
     if(binary_ && !failed_ && !skip_ && !formats_->hasValues()) return finishBytes(true);
@@ -187,6 +191,7 @@ class Channel {
     if (debug_ && !debug_->println()) ++debugErrors_;
     if (skip_) return result(Skipped);
     if (!binary_) return result(out_->println() && !failed_ ? Sent:ShortWrite);
+    if(!drainLines()) return false;
     return result(failed_ ? BadLine:formats_->send(*out_,flight_,millis()));
   }
   AutoSchema &formats() {
@@ -262,8 +267,14 @@ class Channel {
     return true;
   }
   SchemaSync::State schemaState() const {return formats_ ? formats_->syncState():SchemaSync::Idle;}
-  bool poll() { return drainCustom(false) && (!drain_ || drain_(*this,false)); }
-  bool flush() { if((custom_ || prefix_) && !beginBytes()) return false; if(generic_ && !finishBytes(false)) return false; return !open_ && drainCustom(true) && (!drain_ || drain_(*this,true)); }
+  // Opt in only when the sketch polls after each burst of prints.
+  bool groupLines(bool enable=true) {
+    if(open_ || !flush()) return false;
+    bytes_.groupLines(enable);
+    return true;
+  }
+  bool poll() { return drainLines() && drainCustom(false) && (!drain_ || drain_(*this,false)); }
+  bool flush() { if((custom_ || prefix_) && !beginBytes()) return false; if(generic_ && !finishBytes(false)) return false; return !open_ && drainLines() && drainCustom(true) && (!drain_ || drain_(*this,true)); }
   Status status() const { return open_?Pending:last_; }
   uint32_t errors() const { return errors_; }
   uint32_t debugErrors() const { return debugErrors_; }
@@ -331,7 +342,7 @@ class Channel {
       if(skip_) return result(Skipped);
       const int16_t raw=int16_t(v*100+(v<0?-0.5:0.5));
       Reading sample={schema_==PlainTemperature?next_++:serial_,millis(),flight_,raw,sensor_,true};
-      return result(send_(*this,sample));
+      return drainLines() && result(send_(*this,sample));
     }
     if(digits<0 || digits>32) {
       custom_=generic_=open_=false;prefix_=0;return result(BadLine);
@@ -354,7 +365,7 @@ class Channel {
       if(debug_) debug_->println(s);
       if(skip_) return result(Skipped);
       Reading sample={schema_==PlainTemperature?next_++:serial_,millis(),flight_,0,sensor_,false};
-      return result(send_(*this,sample));
+      return drainLines() && result(send_(*this,sample));
     }
     if(binary_ && !open_ && s[0]=='$' && strncmp(s,"$Temp,",6) &&
        !(strlen(s)>6 && s[6]==',' && (!memcmp(s+3,"GGA",3)||!memcmp(s+3,"RMC",3))) &&
@@ -382,7 +393,7 @@ class Channel {
           if(skip_) return result(Skipped);
           if(plain) ++next_;
           Reading sample={seq,millis(),flight_,raw,sensor_,valid};
-          return result(send_(*this,sample));
+          return drainLines() && result(send_(*this,sample));
         }
       }
     }

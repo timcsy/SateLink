@@ -23,3 +23,6 @@ const damaged=convert(Buffer.concat([bad,frames[1],frames[1]]));
 assert.equal(damaged.errors[3],1);
 assert.equal(damaged.raw,expected.toString().split("\r\n")[1]+"\r\n");
 console.log("Transcript byte roundtrip",expected.length,"bytes, long/UTF-8/binary, loss, duplicate and CRC OK");
+const grouped=run("dist/transcript",["1","group"]);
+assert.deepEqual(Buffer.from(convert(grouped).octets),expected);
+assert(grouped.length<output.length);
